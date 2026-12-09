@@ -1,31 +1,38 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { 
-  PlayCircle, 
   CheckCircle2, 
   Clock, 
   AlertCircle, 
-  Cpu, 
-  ExternalLink, 
-  Zap, 
-  Layers, 
   Terminal, 
   Activity,
   ArrowRight
 } from 'lucide-react';
-import { AgentRun, AgentNodeRun } from '../types';
+import { AgentRun } from '../types';
 
 export const AgentRunViewerView: React.FC = () => {
   const { runs, selectedRunId, setSelectedRunId, openProposalStudio } = useApp();
 
-  const activeRun: AgentRun = runs.find(r => r.run_id === selectedRunId) || runs[0];
-  const [selectedNodeName, setSelectedNodeName] = useState<string>('critic');
+  const activeRun: AgentRun | undefined = runs.find(r => r.run_id === selectedRunId) || runs[0];
+  const [selectedNodeName, setSelectedNodeName] = useState<string>('');
+
+  if (!activeRun) {
+    return (
+      <div className="max-w-3xl mx-auto rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center">
+        <h1 className="text-xl font-bold text-white">No recorded agent runs</h1>
+        <p className="mt-2 text-sm text-slate-400">
+          Run a job analysis to see its recorded execution steps here.
+        </p>
+      </div>
+    );
+  }
 
   const selectedNode = activeRun.nodes.find(n => n.node_name === selectedNodeName) || activeRun.nodes[0];
-
   const totalTokens = activeRun.nodes.reduce((acc, n) => acc + (n.tokens_used || 0), 0);
   const totalCost = activeRun.nodes.reduce((acc, n) => acc + (n.cost_usd || 0), 0);
   const totalLatency = activeRun.nodes.reduce((acc, n) => acc + (n.latency_ms || 0), 0);
+  const hasTokenMetrics = activeRun.nodes.some(n => n.tokens_used !== undefined);
+  const hasCostMetrics = activeRun.nodes.some(n => n.cost_usd !== undefined);
 
   const getNodeStatusBadge = (status: string) => {
     switch (status) {
@@ -49,26 +56,30 @@ export const AgentRunViewerView: React.FC = () => {
         <div>
           <div className="flex items-center space-x-2">
             <h1 className="text-2xl font-black text-white tracking-tight">Agent Run Inspector</h1>
-            <span className="bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-xs px-2.5 py-0.5 rounded-full font-mono">
-              Live SSE Active
+            <span className="bg-slate-800 text-slate-300 border border-slate-700 text-xs px-2.5 py-0.5 rounded-full font-mono capitalize">
+              {activeRun.status}
             </span>
           </div>
           <p className="text-sm text-slate-400">
-            Node-by-node LangGraph execution trace, parallel handoff envelopes, token telemetry, and human-in-the-loop interrupts.
+            Recorded LangGraph node events and approval interruptions. Token and cost telemetry are not currently recorded.
           </p>
         </div>
 
-        {/* Trace Link */}
-        <div className="flex items-center space-x-3">
-          <a
-            href={`https://smith.langchain.com/o/gigbid/traces/${activeRun.trace_id}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center space-x-1.5 bg-slate-900 hover:bg-slate-800 text-indigo-300 border border-slate-800 px-3 py-1.5 rounded-xl text-xs font-semibold transition"
+        <div className="flex items-center gap-2">
+          <label htmlFor="run-select" className="text-xs text-slate-400">Run</label>
+          <select
+            id="run-select"
+            value={activeRun.run_id}
+            onChange={event => {
+              setSelectedRunId(event.target.value);
+              setSelectedNodeName('');
+            }}
+            className="max-w-xs rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-slate-200"
           >
-            <span>Trace ID: {activeRun.trace_id.slice(0, 16)}...</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
+            {runs.map(run => (
+              <option key={run.run_id} value={run.run_id}>{run.job_title} ({run.status})</option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -76,9 +87,9 @@ export const AgentRunViewerView: React.FC = () => {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
           <div className="text-xs text-slate-400 font-medium">Run Status</div>
-          <div className="text-lg font-bold text-amber-400 capitalize mt-1 flex items-center space-x-1.5">
+          <div className="text-lg font-bold text-white capitalize mt-1 flex items-center space-x-1.5">
             <Clock className="w-4 h-4" />
-            <span>Awaiting Approval</span>
+            <span>{activeRun.status}</span>
           </div>
         </div>
 
@@ -92,14 +103,14 @@ export const AgentRunViewerView: React.FC = () => {
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
           <div className="text-xs text-slate-400 font-medium">Total Tokens Used</div>
           <div className="text-lg font-bold text-white mt-1 font-mono">
-            {totalTokens.toLocaleString()} tok
+            {hasTokenMetrics ? `${totalTokens.toLocaleString()} tok` : 'Not measured'}
           </div>
         </div>
 
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
           <div className="text-xs text-slate-400 font-medium">Estimated Run Cost</div>
           <div className="text-lg font-bold text-emerald-400 mt-1 font-mono">
-            ${totalCost.toFixed(4)}
+            {hasCostMetrics ? `$${totalCost.toFixed(4)}` : 'Not measured'}
           </div>
         </div>
       </div>
@@ -110,7 +121,7 @@ export const AgentRunViewerView: React.FC = () => {
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
           <div className="flex items-center justify-between border-b border-slate-800 pb-3">
             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-              LangGraph Superstep DAG
+              Recorded execution steps
             </span>
             <span className="text-[11px] text-slate-500 font-mono">
               {activeRun.nodes.length} nodes
@@ -118,11 +129,11 @@ export const AgentRunViewerView: React.FC = () => {
           </div>
 
           <div className="space-y-2">
-            {activeRun.nodes.map((node, idx) => {
+            {activeRun.nodes.map((node) => {
               const isSelected = node.node_name === selectedNodeName;
               return (
                 <button
-                  key={idx}
+                  key={node.node_name}
                   onClick={() => setSelectedNodeName(node.node_name)}
                   className={`w-full text-left p-3 rounded-xl border text-xs font-medium transition flex items-center justify-between ${
                     isSelected
@@ -153,6 +164,7 @@ export const AgentRunViewerView: React.FC = () => {
         </div>
 
         {/* Right Column (2 cols): Selected Node Deep-Dive Inspector */}
+        {selectedNode ? (
         <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
           <div className="flex items-center justify-between border-b border-slate-800 pb-4">
             <div>
@@ -163,7 +175,7 @@ export const AgentRunViewerView: React.FC = () => {
                 </h3>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
-                Detailed input state, handoff envelope, token count, and emitted state updates.
+                Recorded output summary for this node. Full graph state is not exposed by this API.
               </p>
             </div>
 
@@ -186,21 +198,21 @@ export const AgentRunViewerView: React.FC = () => {
             </div>
             <div className="bg-slate-950/60 p-3 rounded-xl border border-slate-800">
               <span className="text-slate-500 text-[10px] uppercase font-bold block">Tokens Used</span>
-              <span className="text-sm font-bold text-white font-mono">{selectedNode.tokens_used || 0} tokens</span>
+              <span className="text-sm font-bold text-white font-mono">{selectedNode.tokens_used === undefined ? 'Not measured' : `${selectedNode.tokens_used} tokens`}</span>
             </div>
             <div className="bg-slate-950/60 p-3 rounded-xl border border-slate-800">
               <span className="text-slate-500 text-[10px] uppercase font-bold block">Inference Cost</span>
-              <span className="text-sm font-bold text-emerald-400 font-mono">${(selectedNode.cost_usd || 0).toFixed(4)}</span>
+              <span className="text-sm font-bold text-emerald-400 font-mono">{selectedNode.cost_usd === undefined ? 'Not measured' : `$${selectedNode.cost_usd.toFixed(4)}`}</span>
             </div>
           </div>
 
           {/* State / Handoff Summary */}
           <div className="space-y-2">
             <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              State Reducer Output Payload (Handoff)
+              Recorded node output
             </div>
             <pre className="bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs font-mono text-indigo-300 overflow-x-auto leading-relaxed">
-              {JSON.stringify(selectedNode.output_summary || { status: 'Awaiting human decision in Human-in-the-Loop interrupt' }, null, 2)}
+              {JSON.stringify(selectedNode.output_summary || { status: 'No output summary was recorded.' }, null, 2)}
             </pre>
           </div>
 
@@ -214,7 +226,7 @@ export const AgentRunViewerView: React.FC = () => {
                 </p>
               </div>
               <button
-                onClick={() => openProposalStudio('prop-ai-101')}
+                onClick={() => openProposalStudio(activeRun.run_id)}
                 className="bg-amber-500 hover:bg-amber-400 text-slate-950 px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1"
               >
                 <span>Resume in Studio</span>
@@ -223,6 +235,11 @@ export const AgentRunViewerView: React.FC = () => {
             </div>
           )}
         </div>
+        ) : (
+          <div className="lg:col-span-2 rounded-2xl border border-slate-800 bg-slate-900 p-6 text-sm text-slate-400">
+            No node-level trace entries were recorded for this run.
+          </div>
+        )}
       </div>
     </div>
   );

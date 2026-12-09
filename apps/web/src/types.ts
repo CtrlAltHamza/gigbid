@@ -49,21 +49,53 @@ export interface Job {
   connects_cost: number;
 }
 
+export interface JobDetail {
+  job_id: string;
+  job_spec: {
+    title: string;
+    description: string;
+    required_skills: string[];
+    budget: Record<string, unknown>;
+    deliverables: string[];
+  };
+  client_payment_verified: boolean | null;
+  risk_report: {
+    scam_score: number;
+    risk_level: RiskLevel;
+    warning_signals: string[];
+    explanation: string;
+    recommendation: string;
+  };
+  requirement_matrix: {
+    requirement: string;
+    evidence_id: string | null;
+    evidence_title: string | null;
+    similarity_score: number | null;
+    key_quote: string;
+  }[];
+  pricing_quote: {
+    recommended_bid_usd: number;
+    connects_cost: number;
+    expected_roi: number;
+    rationale: string;
+  } | null;
+}
+
 export interface CriticReview {
-  specificity_score: number;
-  evidence_groundedness_score: number;
-  client_alignment_score: number;
-  overall_score: number;
+  specificity_score: number | null;
+  evidence_groundedness_score: number | null;
+  client_alignment_score: number | null;
+  overall_score: number | null;
   comments: string[];
   suggestions: string[];
 }
 
 export interface ComplianceCheck {
-  passed: boolean;
+  passed: boolean | null;
   violations: string[];
-  no_off_platform_contact: boolean;
-  no_unpaid_free_work: boolean;
-  no_credential_sharing: boolean;
+  no_off_platform_contact: boolean | null;
+  no_unpaid_free_work: boolean | null;
+  no_credential_sharing: boolean | null;
 }
 
 export interface Proposal {
@@ -76,7 +108,7 @@ export interface Proposal {
   initial_draft?: string;
   revised_draft?: string;
   bid_amount: number;
-  estimated_hours: number;
+  estimated_hours: number | null;
   turnaround_days: number;
   critic_review: CriticReview;
   compliance_check: ComplianceCheck;
@@ -107,6 +139,12 @@ export interface MessageThread {
   booked_slot?: string;
 }
 
+export interface CalendarProviderStatus {
+  provider: 'simulator' | 'google' | 'unknown';
+  authorized: boolean;
+  message: string;
+}
+
 export interface AgentNodeRun {
   node_name: string;
   status: 'pending' | 'running' | 'completed' | 'interrupted' | 'failed';
@@ -134,7 +172,7 @@ export interface MemoryRule {
   id: string;
   source_proposal_id: string;
   rule_text: string;
-  confidence: number;
+  confidence: number | null;
   created_at: string;
   category: 'pricing' | 'tone' | 'compliance' | 'portfolio';
 }
@@ -159,10 +197,10 @@ export interface AnalyticsSummary {
   reply_rate: number;
   hire_rate: number;
   connects_spent: number;
-  connects_roi: number;
-  total_revenue_usd: number;
-  avg_latency_seconds: number;
-  avg_cost_per_bid_usd: number;
+  connects_roi: number | null;
+  total_revenue_usd: number | null;
+  avg_latency_seconds: number | null;
+  avg_cost_per_bid_usd: number | null;
   outcomes_breakdown: Record<string, number>;
 }
 

@@ -16,6 +16,8 @@ class ExecutionTraceItem(TypedDict):
 class GigBidState(TypedDict, total=False):
     # 1. State: what this job run needs right now
     job: dict[str, Any]
+    thread_id: str
+    submission_idempotency_key: str
     persona_id: str
     job_spec: dict[str, Any]
     risk_report: dict[str, Any]
@@ -29,6 +31,7 @@ class GigBidState(TypedDict, total=False):
     compliance_verdict: dict[str, Any]
     revision_count: int
     approval_status: str
+    approval_payload: dict[str, Any]
     user_edits: str | None
     rejection_reason: str | None
     dry_run_preview: dict[str, Any]

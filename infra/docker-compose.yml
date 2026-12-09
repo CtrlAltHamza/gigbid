@@ -23,13 +23,28 @@ services:
       - UPWORK_MARKETPLACE_MODE=simulator
       - GIGSIM_URL=http://gigsim:8001
       - REDIS_URL=redis://redis:6379/0
+      - CHECKPOINT_DATABASE_URL=postgresql://gigbid:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your environment}@postgres:5432/gigbid?sslmode=disable
+      - APP_SECRET_KEY=${APP_SECRET_KEY:?Set APP_SECRET_KEY in your environment}
+      - GIGBID_DATA_DIR=/app/data
+      - LLM_PROVIDER=${LLM_PROVIDER:-offline}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.5-flash-lite}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_VERIFIER_CALIBRATION_FILE=${GEMINI_VERIFIER_CALIBRATION_FILE:-}
+      - WORKSPACE_CALENDAR_PROVIDER=${WORKSPACE_CALENDAR_PROVIDER:-simulator}
+      - GOOGLE_CALENDAR_ID=${GOOGLE_CALENDAR_ID:-primary}
+      - GOOGLE_CALENDAR_TIMEZONE=${GOOGLE_CALENDAR_TIMEZONE:-UTC}
+      - GOOGLE_CALENDAR_CLIENT_SECRET_FILE=/app/.secrets/google-calendar-client.json
+      - GOOGLE_CALENDAR_TOKEN_FILE=/app/.secrets/google-calendar-token.json
     volumes:
       - gigbid-data:/app/data
+      - ../.secrets:/app/.secrets
+      - ../evals/results:/app/evals/results:ro
     depends_on:
       gigsim:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      postgres:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
@@ -65,14 +80,36 @@ services:
       - GIGBID_ENV=production
       - GIGSIM_URL=http://gigsim:8001
       - REDIS_URL=redis://redis:6379/0
+      - GIGBID_DATA_DIR=/app/data
+      - LLM_PROVIDER=${LLM_PROVIDER:-offline}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.5-flash-lite}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_VERIFIER_CALIBRATION_FILE=${GEMINI_VERIFIER_CALIBRATION_FILE:-}
     volumes:
       - gigbid-data:/app/data
+      - ../evals/results:/app/evals/results:ro
     depends_on:
       api:
         condition: service_healthy
       redis:
         condition: service_healthy
+    networks:
+      - gigbid-network
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=gigbid
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your environment}
+      - POSTGRES_DB=gigbid
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gigbid -d gigbid"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
       - gigbid-network
     restart: unless-stopped
@@ -99,3 +136,4 @@ networks:
 volumes:
   gigbid-data:
   redis-data:
+  postgres-data:

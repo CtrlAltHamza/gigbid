@@ -3,13 +3,19 @@ import asyncio
 from typing import AsyncGenerator, Any
 from agent.graphs.bid_graph import build_bid_graph
 from langgraph.checkpoint.memory import MemorySaver
+from apps.api.thread_store import save_thread
 
-# Persistent thread checkpointer for API server
-api_checkpointer = MemorySaver()
-api_bid_graph = build_bid_graph(checkpointer=api_checkpointer)
 
-# In-memory thread registry so approvals and page reloads never lose pending state
-active_threads: dict[str, dict[str, Any]] = {}
+api_bid_graph = build_bid_graph(checkpointer=MemorySaver())
+
+
+def configure_checkpointer(checkpointer: Any) -> None:
+    global api_bid_graph
+    api_bid_graph = build_bid_graph(checkpointer=checkpointer)
+
+
+def get_api_bid_graph() -> Any:
+    return api_bid_graph
 
 async def stream_job_analysis(job: dict[str, Any], persona_id: str, thread_id: str) -> AsyncGenerator[str, None]:
     """
@@ -19,15 +25,17 @@ async def stream_job_analysis(job: dict[str, Any], persona_id: str, thread_id: s
     config = {"configurable": {"thread_id": thread_id}}
     initial_state = {
         "job": job,
-        "persona_id": persona_id
+        "persona_id": persona_id,
+        "thread_id": thread_id,
+        "submission_idempotency_key": f"proposal:{thread_id}:{job.get('job_id')}",
     }
 
-    active_threads[thread_id] = {
-        "job_id": job.get("job_id"),
-        "persona_id": persona_id,
-        "status": "running",
-        "state": initial_state
-    }
+    save_thread(
+        thread_id,
+        job_id=job.get("job_id"),
+        persona_id=persona_id,
+        status="running",
+    )
 
     try:
         # Stream chunks from graph execution
@@ -45,15 +53,17 @@ async def stream_job_analysis(job: dict[str, Any], persona_id: str, thread_id: s
         state_snapshot = api_bid_graph.get_state(config)
         if state_snapshot.next and "human_approval" in state_snapshot.next:
             interrupt_payload = state_snapshot.tasks[0].interrupts[0].value if state_snapshot.tasks else {}
-            active_threads[thread_id]["status"] = "awaiting_approval"
-            active_threads[thread_id]["interrupt_payload"] = interrupt_payload
+            save_thread(
+                thread_id,
+                status="awaiting_approval",
+                interrupt_payload=interrupt_payload,
+            )
             yield f"event: interrupt\ndata: {json.dumps({'thread_id': thread_id, 'payload': interrupt_payload})}\n\n"
         else:
-            active_threads[thread_id]["status"] = "completed"
-            active_threads[thread_id]["result"] = state_snapshot.values
+            save_thread(thread_id, status="completed", result=state_snapshot.values)
             yield f"event: complete\ndata: {json.dumps({'thread_id': thread_id, 'result': state_snapshot.values})}\n\n"
 
     except Exception as e:
-        active_threads[thread_id]["status"] = "error"
+        save_thread(thread_id, status="error", error=str(e))
         yield f"event: error\ndata: {json.dumps({'thread_id': thread_id, 'error': str(e)})}\n\n"
 

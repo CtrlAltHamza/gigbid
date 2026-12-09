@@ -12,6 +12,8 @@ def verifier_node(state: GigBidState) -> dict[str, Any]:
     evidence = state.get("evidence", [])
 
     verification_result = verify_claims(cover_letter, evidence)
+    if not evidence:
+        verification_result["can_submit"] = False
 
     # Update cover letter with verified text
     updated_draft = dict(draft)
@@ -21,7 +23,12 @@ def verifier_node(state: GigBidState) -> dict[str, Any]:
         "node": "verifier",
         "tool": None,
         "arguments": None,
-        "observation": f"Verified {verification_result['total_claims']} claims. Unsupported before: {verification_result['unsupported_rate_before']:.1%}, after: 0.0%",
+        "observation": (
+            f"Checked {verification_result['total_claims']} claims. "
+            f"Unsupported before: {verification_result['unsupported_rate_before']:.1%}; "
+            f"method={verification_result['verification_method']}; "
+            f"can_submit={verification_result['can_submit']}."
+        ),
         "latency_ms": round((time.perf_counter() - t0) * 1000, 2),
         "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
     }

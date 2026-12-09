@@ -1,7 +1,7 @@
-Variant,Description,Recall@5,nDCG@10,MRR,Unsupported Claims Before,Unsupported Claims After,Judge Score,GigSim Reply Rate,p95 Latency (s),Cost Per Proposal (USD)
-V0,Naive dense top-k cosine,0.15,0.064,0.037,0.717,0.0,3.27,0.268,0.0788,0.0012
-V1,Requirement decomposition + RRF,0.2,0.126,0.101,0.717,0.0,3.36,0.29,0.0785,0.0012
-V2,Hybrid BM25 + dense RRF,0.167,0.073,0.043,0.723,0.0,3.3,0.275,0.1804,0.0012
-V3,Cross-encoder reranking,0.217,0.106,0.07,0.717,0.0,3.39,0.298,0.2245,0.0016
-V4,Outcome-aware ranking,0.167,0.073,0.043,0.723,0.0,3.3,0.275,0.3129,0.0012
-V8,Corrective Self-RAG loop,0.167,0.073,0.043,0.723,0.0,3.3,0.275,0.2164,0.0012
+Variant,Variant Key,Description,Recall@5,nDCG@10,MRR,p95 Latency (s),Evaluated Jobs,Latency Scope
+V0,v0_naive,Naive TF-IDF cosine baseline,0.15,0.064,0.0369,0.1024,60,local retrieval execution only
+V1,v1_decomposition,Requirement decomposition + RRF,0.2,0.1259,0.1014,0.0903,60,local retrieval execution only
+V2,v2_hybrid,BM25 + TF-IDF cosine RRF,0.1667,0.0731,0.0433,0.0988,60,local retrieval execution only
+V3,v3_lexical_rerank,Hybrid retrieval + lexical heuristic reranking,0.2167,0.1058,0.0697,0.1265,60,local retrieval execution only
+V4,v4_outcome_aware,Hybrid retrieval + outcome-aware ranking,0.1667,0.0731,0.0433,0.152,60,local retrieval execution only
+V8,v8_corrective,Corrective retrieval with query expansion,0.1667,0.0731,0.0433,0.1332,60,local retrieval execution only

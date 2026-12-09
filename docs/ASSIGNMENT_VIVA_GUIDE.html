@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="GigBid AI-4016 assignment explanation, implementation walkthrough, architecture, and viva preparation.">
+  <title>GigBid | Assignment & Viva Guide</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07111f;
+      --surface: #101d2d;
+      --surface-2: #15253a;
+      --line: #2a3c53;
+      --text: #e7eef8;
+      --muted: #a7b6c9;
+      --accent: #70a5ff;
+      --green: #63d6ad;
+      --amber: #ffce75;
+      --red: #ff9292;
+      --shadow: 0 18px 48px #0005;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 12% 0%, #16335a 0, transparent 34rem),
+        radial-gradient(ellipse at 100% 20%, #162b3c 0, transparent 28rem),
+        var(--bg);
+      color: var(--text);
+      font: 16px/1.65 "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    a { color: #9dc1ff; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    a:hover { color: white; }
+    code, pre, .mono { font-family: Consolas, "Courier New", monospace; }
+    code {
+      color: #c3d7ff;
+      background: #0a1626;
+      border: 1px solid #26384e;
+      border-radius: 5px;
+      padding: .08rem .32rem;
+      font-size: .92em;
+    }
+    .wrap { width: min(1120px, calc(100% - 36px)); margin: 0 auto; }
+    header { padding: 62px 0 28px; }
+    .eyebrow {
+      color: var(--green);
+      font-size: .78rem;
+      font-weight: 800;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+    h1 { font-size: clamp(2.4rem, 7vw, 4.7rem); line-height: 1.03; margin: 12px 0; letter-spacing: -.045em; }
+    h2 { font-size: clamp(1.55rem, 3vw, 2.15rem); line-height: 1.2; margin: 0 0 18px; letter-spacing: -.025em; }
+    h3 { font-size: 1.12rem; margin: 0 0 8px; }
+    p { margin: 0 0 13px; }
+    .subtitle { max-width: 760px; font-size: 1.12rem; color: var(--muted); }
+    .meta { display: flex; flex-wrap: wrap; gap: 9px; margin: 22px 0; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px;
+      color: #cfdbeb; background: #0d1a2a; font-size: .83rem;
+    }
+    .hero {
+      border: 1px solid #355274; border-radius: 20px; padding: 22px 24px;
+      background: linear-gradient(125deg, #10243a, #101c2c 70%);
+      box-shadow: var(--shadow);
+    }
+    .hero strong { color: white; }
+    nav.toc {
+      display: flex; flex-wrap: wrap; gap: 8px;
+      padding: 13px; margin: 26px 0 40px;
+      border: 1px solid var(--line); border-radius: 14px; background: #091626cc;
+    }
+    nav.toc a {
+      padding: 5px 10px; border-radius: 8px; color: #c4d2e3;
+      text-decoration: none; font-size: .86rem;
+    }
+    nav.toc a:hover { background: var(--surface-2); color: white; }
+    section { margin: 0 0 44px; scroll-margin-top: 20px; }
+    .section-lead { color: var(--muted); max-width: 850px; margin-top: -8px; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+    .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .card {
+      border: 1px solid var(--line); border-radius: 15px; padding: 18px;
+      background: linear-gradient(160deg, #122137, #0d1928);
+    }
+    .card p:last-child, .card ul:last-child { margin-bottom: 0; }
+    .card ul, .card ol { padding-left: 20px; margin: 8px 0; }
+    .card li { margin: 4px 0; }
+    .callout {
+      border-left: 4px solid var(--accent); background: #10233a;
+      padding: 15px 18px; border-radius: 0 12px 12px 0; margin: 15px 0;
+    }
+    .callout.warn { border-color: var(--amber); background: #282216; }
+    .callout.good { border-color: var(--green); background: #10261f; }
+    .callout.danger { border-color: var(--red); background: #2b191e; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; }
+    table { border-collapse: collapse; width: 100%; min-width: 680px; background: #0d1928; }
+    th, td { padding: 12px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid #26374c; }
+    th { color: #dce8f8; background: #15263a; font-size: .87rem; }
+    td { color: #c0cede; font-size: .92rem; }
+    tr:last-child td { border-bottom: 0; }
+    .label { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .07em; font-weight: 750; }
+    .good-text { color: var(--green); }
+    .warn-text { color: var(--amber); }
+    .diagram {
+      overflow-x: auto; padding: 12px; border: 1px solid var(--line);
+      background: #091523; border-radius: 16px;
+    }
+    .diagram svg { display: block; min-width: 870px; width: 100%; height: auto; }
+    .diagram-note { color: var(--muted); font-size: .87rem; margin: 10px 4px 0; }
+    details {
+      border: 1px solid var(--line); border-radius: 12px;
+      background: #0e1a29; padding: 13px 16px; margin: 9px 0;
+    }
+    summary { cursor: pointer; font-weight: 750; color: #e5eef9; }
+    details p { margin: 10px 0 0; color: #bdcada; }
+    .script {
+      border: 1px solid #37577a; border-radius: 14px; padding: 19px;
+      background: #0b1929; font-size: 1.04rem; color: #d6e4f6;
+    }
+    .filemap {
+      display: grid; grid-template-columns: 220px 1fr; gap: 7px 16px;
+      padding: 17px; border: 1px solid var(--line); background: #0b1725; border-radius: 14px;
+    }
+    .filemap .path { font-family: Consolas, monospace; color: #9fc2ff; }
+    .filemap .meaning { color: #bfccdc; }
+    footer { border-top: 1px solid var(--line); padding: 24px 0 42px; color: var(--muted); font-size: .88rem; }
+    .small { color: var(--muted); font-size: .88rem; }
+    @media (max-width: 760px) {
+      .grid, .grid.three { grid-template-columns: 1fr; }
+      .filemap { grid-template-columns: 1fr; gap: 2px; }
+      .filemap .meaning { margin-bottom: 10px; }
+      header { padding-top: 38px; }
+    }
+    @media print {
+      :root { color-scheme: light; --bg: white; --surface: white; --text: #111827; --muted: #374151; --line: #cbd5e1; }
+      body { background: white; color: #111827; font-size: 11pt; }
+      .wrap { width: 100%; }
+      header { padding-top: 15px; }
+      .hero, .card, .callout, details, .diagram, .script, .filemap, nav.toc, table { background: white !important; color: #111827; box-shadow: none; }
+      .hero, .card, .callout, details, .diagram, .script, .filemap, .table-wrap { break-inside: avoid; }
+      a { color: #164b91; }
+      h1, h2, h3, strong, summary, th { color: #111827; }
+      td, .section-lead, .subtitle, .small, .diagram-note, .filemap .meaning { color: #374151; }
+      section { margin-bottom: 25px; }
+      nav.toc { display: none; }
+      .diagram svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="eyebrow">AI-4016 · Advanced Agentic AI · R&amp;D Assignment 2</div>
+      <h1>GigBid</h1>
+      <p class="subtitle">Assignment explainer, implementation walkthrough, architecture map, and viva preparation for the multi-agent freelancer copilot.</p>
+      <div class="meta">
+        <span class="pill">FAST-NUCES Islamabad · per repository documentation</span>
+        <a class="pill" href="https://github.com/CtrlAltHamza/gigbid">GitHub repository</a>
+        <a class="pill" href="https://gigbid-orpin.vercel.app/">Vercel deployment</a>
+        <span class="pill">Guide prepared 28 Nov 2026</span>
+      </div>
+      <div class="hero">
+        <strong>In one sentence:</strong> GigBid is a freelancer copilot that screens marketplace jobs for fit and risk, finds relevant portfolio evidence, prepares a proposal for human review, and keeps marketplace actions behind safety and approval controls.
+      </div>
+      <nav class="toc" aria-label="Table of contents">
+        <a href="#summary">Summary</a><a href="#brief">What was asked</a><a href="#design">Design choices</a>
+        <a href="#architecture">Architecture</a><a href="#stack">Tech stack</a><a href="#workflow">How it works</a>
+        <a href="#methods">Methods &amp; concepts</a><a href="#tree">Working tree</a><a href="#deployment">Deployment</a>
+        <a href="#evidence">Results &amp; caveats</a><a href="#viva">Viva practice</a>
+      </nav>
+    </header>
+
+    <main>
+      <section id="summary">
+        <h2>1. Assignment overview</h2>
+        <p>GigBid addresses a specific freelance-marketplace problem: applying to every job wastes proposal credits (called Connects), generic proposals are easy to ignore, technical claims need proof, and scam posts can steer applicants off-platform. The project combines job triage, a portfolio evidence search, proposal drafting, safety checks, and human approval in one workflow.</p>
+        <div class="grid three">
+          <article class="card"><div class="label">Input</div><h3>Job + freelancer profile</h3><p>A job posting, required skills, budget, warning signals, and a selected persona's CV, case studies, repositories, reviews, and proposal history.</p></article>
+          <article class="card"><div class="label">Processing</div><h3>Specialized workflow</h3><p>LangGraph coordinates analysis, risk scoring, fit matching, pricing, writing, claim checks, critique, and policy checks.</p></article>
+          <article class="card"><div class="label">Output</div><h3>Reviewed next action</h3><p>Skip, watch, or prepare a proposal. A human review gate precedes a simulator submission; a separate conversation graph handles client replies.</p></article>
+        </div>
+        <div class="callout warn">
+          <strong>Scope note:</strong> The repository contains course and deliverable descriptions, but not the original official assignment handout or marking rubric. The Part A–F mapping below is reconstructed from <a href="AI_USAGE.md">AI_USAGE.md</a>, the README, and the implementation. Confirm exact wording/marks against your course brief.
+        </div>
+        <div class="callout">
+          <strong>What happened in this chat:</strong> the repository was cloned into <code>D:\Gigbid</code>. No application source code was authored or modified in this chat. This guide explains the pre-existing repository and the deployed demo; it does not claim that the assistant implemented the assignment.
+        </div>
+      </section>
+
+      <section id="brief">
+        <h2>2. What the assignment asked for (as documented in the repo)</h2>
+        <p class="section-lead">The project documents six workstreams. They form a coherent answer to the problem rather than six unrelated features.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Workstream</th><th>What it asks the system to demonstrate</th><th>Where the submission puts it</th></tr></thead>
+            <tbody>
+              <tr><td><strong>A · MCP tools</strong></td><td>Expose marketplace, portfolio, and workspace capabilities through typed tools; keep permissions narrow and write actions safe.</td><td><a href="../mcp_servers/portfolio/server.py">Portfolio MCP</a>, <a href="../mcp_servers/marketplace/server.py">Marketplace MCP</a>, <a href="../mcp_servers/workspace/server.py">Workspace MCP</a>, <a href="../agent/mcp_client.py">tool allowlists</a>.</td></tr>
+              <tr><td><strong>B · RAG &amp; verification</strong></td><td>Retrieve evidence relevant to technical job requirements, compare retrieval approaches, and reduce unsupported proposal claims.</td><td><a href="../rag/retriever.py">RAG variant selection</a>, <a href="../rag/variants/v2_hybrid.py">hybrid retrieval</a>, <a href="../rag/verify.py">claim verification</a>, <a href="../evals/">evaluation artefacts</a>.</td></tr>
+              <tr><td><strong>C · Agent orchestration</strong></td><td>Decompose a job workflow across roles, parallelize compatible analysis, control loops, persist execution state, and pause for human approval.</td><td><a href="../agent/graphs/bid_graph.py">bid graph</a>, <a href="../agent/graphs/conversation_graph.py">conversation graph</a>, <a href="../agent/state.py">typed state</a>.</td></tr>
+              <tr><td><strong>D · Full-stack application</strong></td><td>Let a freelancer view ranked jobs, inspect evidence, review/edit proposals, track runs, message clients, and manage settings.</td><td><a href="../apps/web/src/">React application</a>, <a href="../apps/api/">FastAPI API</a>, <a href="../apps/web/tests/e2e/">Playwright E2E tests</a>.</td></tr>
+              <tr><td><strong>E · Worker, reliability &amp; security</strong></td><td>Run background tasks, avoid duplicate work, handle marketplace failures, and defend against scams, injection, and data leakage.</td><td><a href="../worker/">worker</a>, <a href="../agent/security/">security helpers</a>, <a href="../gigsim/">GigSim simulator</a>, <a href="../infra/">container configuration</a>.</td></tr>
+              <tr><td><strong>F · Signature extension X3</strong></td><td>Turn project repositories into portfolio evidence and verify referenced code symbols rather than trusting invented names.</td><td><a href="../extensions/portfolio_builder/">Portfolio Builder</a>; details in <a href="EXTENSION.md">EXTENSION.md</a>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="design">
+        <h2>3. Why these design choices?</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Challenge</th><th>Choice</th><th>Reason / trade-off</th></tr></thead>
+            <tbody>
+              <tr><td>One prompt has too many responsibilities</td><td>Role-based graph nodes</td><td>Separates job understanding, risk, portfolio fit, pricing, and proposal quality. It is easier to inspect and test than one opaque prompt.</td></tr>
+              <tr><td>Risk and fit checks can run independently</td><td>Parallel fan-out then fan-in</td><td>Analyst, Risk Assessor, and Fit Matcher can work from the same job in a LangGraph superstep; their reports join at the decision node.</td></tr>
+              <tr><td>Concurrent nodes update shared fields</td><td>Typed state reducers</td><td><code>Annotated[..., operator.add]</code> combines trace, error, and count updates so parallel nodes do not collide on a shared key.</td></tr>
+              <tr><td>Revision loops can run forever</td><td>Bounded Critic loop</td><td>Revision count caps retries at two, bounding execution and cost.</td></tr>
+              <tr><td>A proposal can consume real credits or contact a client</td><td>Human approval interrupt</td><td>LangGraph pauses at <code>interrupt()</code>; approval/edit/rejection is a deliberate decision boundary.</td></tr>
+              <tr><td>Different data domains have different trust levels</td><td>Separate MCP servers and per-agent allowlists</td><td>Portfolio is read-only, marketplace handles job actions, and Workspace handles scheduling. Least privilege limits what untrusted job text can cause.</td></tr>
+              <tr><td>Live marketplace access is risky or unavailable</td><td>GigSim and adapter boundary</td><td>A deterministic local simulator allows repeatable end-to-end testing without live Connects. A real production adapter still needs actual platform integration.</td></tr>
+              <tr><td>Keyword matching alone misses intent; semantics alone can miss exact tool names</td><td>BM25 + TF-IDF rank fusion</td><td>Combines exact lexical matching with a term-weighted vector similarity ranking. This implementation is lightweight and local, though not the same as a pretrained embedding model.</td></tr>
+              <tr><td>Portfolio may be empty or stale</td><td>Repository-to-case-study extension with AST checks</td><td>Automates indexing while using Python AST symbols as a verifiable constraint against some fabricated code references.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="architecture">
+        <h2>4. Architecture diagram</h2>
+        <p class="section-lead">The main path runs from the web UI through FastAPI into a typed LangGraph state machine. Local MCP-style tools provide data/actions; GigSim handles all marketplace activity, while calendar scheduling can use the simulator or opt-in Google Calendar.</p>
+        <div class="diagram">
+          <svg viewBox="0 0 1180 620" role="img" aria-labelledby="diagram-title diagram-desc">
+            <title id="diagram-title">GigBid system architecture</title>
+            <desc id="diagram-desc">React frontend calls FastAPI, which streams a LangGraph workflow. Analysis fans out to analyst, risk, and fit nodes; then decisions, pricing, writing, verification, critique, compliance, approval, and GigSim submission. Local tool servers provide portfolio, marketplace, and Workspace calendar actions; Workspace can optionally use Google Calendar for FreeBusy availability and tentative holds. RAG and long-term memory support the workflow.</desc>
+            <defs>
+              <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#83a9da"/></marker>
+              <style>
+                .box{fill:#14263b;stroke:#52749d;stroke-width:1.6;rx:12}
+                .agent{fill:#172b42;stroke:#6f9bd0;stroke-width:1.5;rx:10}
+                .gate{fill:#332b18;stroke:#e8bd61;stroke-width:1.7;rx:12}
+                .data{fill:#123228;stroke:#55bd94;stroke-width:1.5;rx:10}
+                .line{stroke:#83a9da;stroke-width:2;fill:none;marker-end:url(#arrow)}
+                .dashed{stroke-dasharray:6 5}
+                .t{fill:#e9f1fb;font:600 14px Segoe UI,sans-serif}
+                .s{fill:#adc0d6;font:12px Segoe UI,sans-serif}
+                .smallt{fill:#dce8f8;font:600 12px Segoe UI,sans-serif}
+              </style>
+            </defs>
+            <rect x="30" y="34" width="180" height="70" class="box"/>
+            <text x="120" y="64" text-anchor="middle" class="t">React 19 Web UI</text><text x="120" y="84" text-anchor="middle" class="s">Vite · TypeScript · Tailwind</text>
+            <rect x="270" y="34" width="190" height="70" class="box"/>
+            <text x="365" y="64" text-anchor="middle" class="t">FastAPI REST + SSE</text><text x="365" y="84" text-anchor="middle" class="s">feature routers · run stream</text>
+            <path d="M210 69 H266" class="line"/><path d="M460 69 H520" class="line"/>
+            <rect x="525" y="34" width="210" height="70" class="box"/>
+            <text x="630" y="64" text-anchor="middle" class="t">LangGraph StateGraph</text><text x="630" y="84" text-anchor="middle" class="s">typed state · checkpoint · routing</text>
+            <rect x="805" y="30" width="330" height="84" class="data"/>
+            <text x="970" y="60" text-anchor="middle" class="t">MCP tool layer</text><text x="970" y="82" text-anchor="middle" class="s">Portfolio · Marketplace · Workspace</text>
+            <path d="M735 68 H800" class="line"/>
+
+            <rect x="480" y="150" width="125" height="58" class="agent"/>
+            <text x="542" y="176" text-anchor="middle" class="t">Scout</text><text x="542" y="194" text-anchor="middle" class="s">validate job</text>
+            <path d="M630 104 V142 H542 V146" class="line"/>
+            <rect x="285" y="258" width="145" height="62" class="agent"/>
+            <text x="357" y="285" text-anchor="middle" class="t">Analyst</text><text x="357" y="304" text-anchor="middle" class="s">JobSpec</text>
+            <rect x="470" y="258" width="145" height="62" class="agent"/>
+            <text x="542" y="285" text-anchor="middle" class="t">Risk Assessor</text><text x="542" y="304" text-anchor="middle" class="s">scam signals</text>
+            <rect x="655" y="258" width="145" height="62" class="agent"/>
+            <text x="727" y="285" text-anchor="middle" class="t">Fit Matcher</text><text x="727" y="304" text-anchor="middle" class="s">RAG evidence</text>
+            <path d="M542 208 V232 H357 V254" class="line"/>
+            <path d="M542 208 V254" class="line"/>
+            <path d="M542 208 V232 H727 V254" class="line"/>
+            <rect x="465" y="365" width="155" height="58" class="box"/>
+            <text x="542" y="390" text-anchor="middle" class="t">Decision</text><text x="542" y="409" text-anchor="middle" class="s">skip · watch · bid</text>
+            <path d="M357 320 V344 H500 V361" class="line"/>
+            <path d="M542 320 V361" class="line"/>
+            <path d="M727 320 V344 H585 V361" class="line"/>
+            <rect x="475" y="466" width="135" height="53" class="agent"/>
+            <text x="542" y="488" text-anchor="middle" class="smallt">Pricing → Writer</text><text x="542" y="506" text-anchor="middle" class="s">bid + draft</text>
+            <path d="M542 423 V462" class="line"/>
+            <rect x="650" y="466" width="155" height="53" class="agent"/>
+            <text x="727" y="488" text-anchor="middle" class="smallt">Verify → Critic</text><text x="727" y="506" text-anchor="middle" class="s">ground + bounded review</text>
+            <path d="M610 492 H646" class="line"/>
+            <path d="M727 466 V440 H620" class="line dashed"/>
+            <rect x="845" y="466" width="135" height="53" class="agent"/>
+            <text x="912" y="488" text-anchor="middle" class="smallt">Compliance</text><text x="912" y="506" text-anchor="middle" class="s">policy sanitization</text>
+            <path d="M805 492 H841" class="line"/>
+            <rect x="1015" y="466" width="130" height="53" class="gate"/>
+            <text x="1080" y="488" text-anchor="middle" class="smallt">Human gate</text><text x="1080" y="506" text-anchor="middle" class="s">approve / edit / reject</text>
+            <path d="M980 492 H1011" class="line"/>
+            <rect x="1010" y="556" width="140" height="48" class="data"/>
+            <text x="1080" y="577" text-anchor="middle" class="smallt">GigSim submit</text><text x="1080" y="594" text-anchor="middle" class="s">idempotent action</text>
+            <path d="M1080 519 V552" class="line"/>
+            <rect x="36" y="180" width="195" height="104" class="data"/>
+            <text x="133" y="207" text-anchor="middle" class="t">RAG evidence index</text><text x="133" y="230" text-anchor="middle" class="s">BM25 + TF-IDF</text><text x="133" y="250" text-anchor="middle" class="s">RRF + outcome boost</text><text x="133" y="270" text-anchor="middle" class="s">CV · cases · repos · reviews</text>
+            <path d="M231 232 H650" class="line dashed"/>
+            <rect x="36" y="330" width="195" height="90" class="data"/>
+            <text x="133" y="358" text-anchor="middle" class="t">Long-term memory</text><text x="133" y="380" text-anchor="middle" class="s">style rules + outcomes</text><text x="133" y="400" text-anchor="middle" class="s">explicit rule promotion</text>
+            <path d="M231 375 H460" class="line dashed"/>
+            <text x="36" y="468" class="s">Separate conversation graph:</text>
+            <text x="36" y="487" class="s">classify → propose reply/slots</text>
+            <text x="36" y="506" class="s">→ human approval → send draft</text>
+            <path d="M231 487 H300" class="line dashed"/>
+          </svg>
+          <p class="diagram-note">Solid arrows show the main bid path; dashed arrows are supporting data flows or the separate conversation workflow. The architecture is a map of repository components, not a claim that every connection is live in the Vercel deployment.</p>
+        </div>
+      </section>
+
+      <section id="stack">
+        <h2>5. Technology stack and agentic-AI concepts</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Layer</th><th>Technology / concept</th><th>Role in GigBid</th></tr></thead>
+            <tbody>
+              <tr><td>Frontend</td><td>React 19, TypeScript, Vite, Tailwind CSS, Lucide icons</td><td>Single-page dashboard with nine navigable views, local app context, forms, filters, and status panels.</td></tr>
+              <tr><td>Backend</td><td>Python 3.11+ (README badges Python 3.12), FastAPI, Uvicorn, Pydantic</td><td>Typed API models and route groups for jobs, runs, approvals, messages, settings, and analytics.</td></tr>
+              <tr><td>Orchestration</td><td>LangGraph <code>StateGraph</code>, conditional edges, reducers, checkpointer, <code>interrupt()</code></td><td>Explicit graph state and routing, parallel fan-out/fan-in, controlled critique, and approval pause/resume.</td></tr>
+              <tr><td>Tool interoperability</td><td>Model Context Protocol (MCP), FastMCP</td><td>Typed tools/resources/prompts grouped into portfolio, marketplace, and workspace servers.</td></tr>
+              <tr><td>Retrieval</td><td><code>rank-bm25</code>, custom normalized TF-IDF cosine index, reciprocal rank fusion</td><td>Searches portfolio corpora for job-related evidence using lexical and vector-like term similarity.</td></tr>
+              <tr><td>Validation / safety</td><td>Pydantic models, regex signals, Python AST, idempotency keys, audit log</td><td>Validates structured handoffs, flags some suspicious content, checks code symbols, and protects writes from accidental duplication.</td></tr>
+              <tr><td>Persistence / worker</td><td>JSON file memory, in-memory LangGraph <code>MemorySaver</code>, SQLite worker idempotency</td><td>Stores user style/outcome data and deduplicates worker tasks. The LangGraph checkpointer in the inspected graph is in-memory by default.</td></tr>
+              <tr><td>Testing / delivery</td><td>pytest, Playwright, GitHub Actions, Docker, Vercel</td><td>Backend unit/integration/contract tests, five named frontend E2E specs, CI workflows, container recipe, and static frontend deployment.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn">
+          <strong>“Agent” means a specialized graph role here.</strong> Offline execution uses deterministic Python rules/templates. Optional Gemini writer, critic, and entailment-review paths are implemented, but no key was supplied and these live model paths were not exercised in this work. Describe the project as an agentic orchestration prototype with optional LLM integration—not as a measured production service.
+        </div>
+      </section>
+
+      <section id="workflow">
+        <h2>6. How the code works, end to end</h2>
+        <ol>
+          <li><strong>Load / scout a job.</strong> The graph receives a job and persona in <code>GigBidState</code>. Scout checks that the job exists and adds a trace item.</li>
+          <li><strong>Analyze in parallel.</strong> Analyst creates a structured <code>JobSpec</code> from fields and simple skill keyword matching; Risk Assessor applies rules to warning signals and description text; Fit Matcher searches persona evidence with the RAG retriever and compares required skills.</li>
+          <li><strong>Merge and decide.</strong> The three outputs reach <code>decision_node</code>. It skips scams or risk ≥ 0.70, skips fit &lt; 0.35, watches fit &lt; 0.60, and otherwise continues to bid preparation.</li>
+          <li><strong>Price and draft.</strong> Pricing chooses the midpoint of the available budget range and estimates bid/Connects ratio. Writer creates a proposal string with case-study IDs and answers any screening questions using a fixed response pattern.</li>
+          <li><strong>Verify and critique.</strong> Verifier splits prose into sentence-like claims, checks token overlap against retrieved evidence, penalizes unsupported numbers, and removes unsupported sentences. Critic checks citations, approximate length, and generic openings; a failed check routes back to Writer, for at most two revisions.</li>
+          <li><strong>Apply compliance checks.</strong> Compliance redacts email, phone, messaging handles, and certain guarantee phrases from the draft.</li>
+          <li><strong>Pause for the person.</strong> The approval node constructs a dry-run preview and calls LangGraph <code>interrupt()</code>. The API can stream graph updates using Server-Sent Events and resume a thread with an approve/edit/reject action.</li>
+          <li><strong>Submit through the marketplace boundary.</strong> On approval, the graph calls the marketplace submit tool with an idempotency key. In the local simulator path this spends simulated Connects and evaluates the proposal against synthetic client preferences.</li>
+          <li><strong>Learn from outcomes / edits.</strong> Edit diffs can promote certain style rules; acceptable outcome labels can be recorded in category memory. Memory is inspectable and deletable through the app/API components.</li>
+        </ol>
+        <div class="grid">
+          <article class="card">
+            <h3>Parallel analysis is the useful agentic pattern</h3>
+            <p>Analyst, risk, and evidence-fit work have different responsibilities and can run at the same time. Each returns a narrow result object. The decision node consumes the merged state, rather than allowing every node to perform any action.</p>
+          </article>
+          <article class="card">
+            <h3>Conversation graph is a second workflow</h3>
+            <p>Client Liaison classifies a message by keyword groups (interview, negotiation, scam signal, or generic question), drafts a reply, and offers calendar slots. Calendar availability and tentative holds use either the local simulator or an explicitly configured Google Calendar account; the user chooses the slot and no invitation is sent.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="methods">
+        <h2>7. Methods and concepts used</h2>
+        <div class="grid">
+          <article class="card">
+            <h3>Stateful graph orchestration</h3>
+            <p><code>StateGraph</code> names each node and edge. Conditional routes encode decision branches; <code>operator.add</code> reducers merge trace/count updates from parallel nodes. Development uses <code>MemorySaver</code>; when configured, the API uses a Postgres checkpointer. A SQLite thread index keeps pending-approval discovery across API restarts.</p>
+          </article>
+          <article class="card">
+            <h3>Hybrid retrieval with RRF</h3>
+            <p>V2 ranks each portfolio chunk using BM25 and a custom TF-IDF cosine index, then sums reciprocal rank contributions: <code>1 / (k + rank)</code> (configured <code>k=60</code>). V4 can adjust retrieved scores using metadata such as winning/replied outcomes.</p>
+          </article>
+          <article class="card">
+            <h3>Atomic-claim style verification</h3>
+            <p>The default verifier splits text into sentences, computes term overlap with evidence, checks numbers, and strips unsupported claims. This is a lexical heuristic, not a trained NLI model. An opt-in Gemini path performs LLM entailment review; a no-cloud workflow uses five-fold threshold selection against a 95% target precision on independently human-labeled examples. It does not train NLI or calibrate probabilities, and remains not measured until reviewed labels exist.</p>
+          </article>
+          <article class="card">
+            <h3>Rule-based scam screening</h3>
+            <p>Risk Assessor checks for selected injection phrases, unpaid trials, off-platform channels, warning flags, and zero budgets. It is explainable and fast, but patterns are not comprehensive and should not be represented as a production fraud classifier.</p>
+          </article>
+          <article class="card">
+            <h3>Human-in-the-loop (HITL)</h3>
+            <p>A draft reaches a review screen before the graph's submit node. The human can approve, edit, or reject. The checkpointed thread resumes after the decision. This makes approval a control-flow state, not just a UI warning.</p>
+          </article>
+          <article class="card">
+            <h3>MCP tool boundaries</h3>
+            <p>FastMCP describes tool schemas and servers. Role allowlists associate graph roles with limited tool sets; marketplace writes are persisted with idempotency keys. The API calls local Python tool integrations rather than configured remote MCP services.</p>
+          </article>
+          <article class="card">
+            <h3>Memory promotion</h3>
+            <p>Separate short-lived graph state from style/outcome data. <code>promotion_rules.py</code> promotes a few recognizable edit patterns and whitelisted marketplace outcomes to the memory store. Persistence behavior depends on the configured backing store; users can inspect or remove exposed rules.</p>
+          </article>
+          <article class="card">
+            <h3>Simulator and outcome evaluation</h3>
+            <p>GigSim models job search, proposal Connects costs, hidden client preferences, proposal outcomes, messages, and interviews. It makes tests repeatable and avoids spending real credits in local runs.</p>
+          </article>
+          <article class="card">
+            <h3>AST verification (X3)</h3>
+            <p>The extension extracts repository files and parses Python source with <code>ast</code> to collect function/class names; it filters candidate symbols before generating a case-study markdown artifact. This validates symbols, not claims about metrics, performance, or truth of the narrative.</p>
+          </article>
+          <article class="card">
+            <h3>API streaming and UI state</h3>
+            <p>FastAPI exposes an SSE run endpoint, but the Run Viewer currently displays saved trace summaries rather than subscribing to that stream. React Context holds API-loaded records and action state; failed API requests are surfaced instead of being replaced with fixture data.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="tree">
+        <h2>8. Working tree / repository map</h2>
+        <p class="section-lead">The repository separates user interface, API, agent logic, retrieval, tool servers, data, simulation, and evaluation.</p>
+        <div class="filemap">
+          <div class="path">apps/web/</div><div class="meaning">React + TypeScript frontend; views, shared context, API client, and Playwright E2E specs.</div>
+          <div class="path">apps/api/</div><div class="meaning">FastAPI entry point, schemas, routers, SQLite thread index, and SSE streaming endpoint for graph runs.</div>
+          <div class="path">agent/</div><div class="meaning">LangGraph bid/conversation graphs, state handoffs, node functions, prompts, MCP manager, security helpers, and memory rules.</div>
+          <div class="path">rag/</div><div class="meaning">Persona corpus loaders, BM25 and TF-IDF indices, retrieval variants, and claim verification.</div>
+          <div class="path">mcp_servers/</div><div class="meaning">Portfolio, GigSim marketplace, Workspace simulator/Google Calendar tools, OAuth bootstrap, write idempotency, and SQLite hold indexing.</div>
+          <div class="path">gigsim/</div><div class="meaning">Deterministic local marketplace simulator, seed JSON and API/CLI surfaces.</div>
+          <div class="path">data/</div><div class="meaning">Persona CVs, synthetic case studies and example repositories, sample data, and marketplace policy.</div>
+          <div class="path">worker/</div><div class="meaning">Background scheduler/task handlers and SQLite task-idempotency store.</div>
+          <div class="path">extensions/portfolio_builder/</div><div class="meaning">Repository extractor, AST verifier, case-study generator, and publisher for X3.</div>
+          <div class="path">evals/</div><div class="meaning">Retrieval evaluation; sequential-versus-parallel offline architecture experiment; human-reviewed, no-cloud judge-threshold calibration workflow; and other assignment runners.</div>
+          <div class="path">tests/</div><div class="meaning">Python unit, integration, and MCP contract test modules.</div>
+          <div class="path">docs/</div><div class="meaning">Architecture, technical write-up, data card, AI disclosure, runbook, extension description, and architecture decision records.</div>
+          <div class="path">infra/</div><div class="meaning">Dockerfiles and Compose configuration for local services, including Postgres checkpoints.</div>
+        </div>
+        <p style="margin-top:14px">Useful source links: <a href="../README.md">README</a> · <a href="ARCHITECTURE.md">Architecture</a> · <a href="TECHNICAL_WRITEUP.md">Technical write-up</a> · <a href="DATA_CARD.md">Data card</a> · <a href="AI_USAGE.md">AI usage disclosure</a> · <a href="RUNBOOK.md">Runbook</a>.</p>
+      </section>
+
+      <section id="deployment">
+        <h2>9. Web application and deployment</h2>
+        <h3>What a user sees</h3>
+        <p>The React SPA has nine views: Onboarding/Profile, Job Inbox, Job Detail, Proposal Studio, Pipeline Board, Client Messages, Agent Runs, Analytics, and Settings/Memory. The Inbox supports text search, risk filters, minimum-fit filtering, job inspection, and a blocked state for the seeded scam example. Proposal Studio provides an editor, evidence-citation popovers, a revision comparison, critic/compliance panels, a Connects preview, and reject/approve actions.</p>
+        <h3>Deployment setup in the repository</h3>
+        <p>The root <a href="../vercel.json"><code>vercel.json</code></a> builds <code>apps/web</code> with Vite and rewrites SPA paths to <code>index.html</code>. The README documents a separate FastAPI backend deployment and local Docker Compose setup. The Vercel URL supplied for this guide is the frontend URL; a static frontend deployment alone does not host the Python API/graph.</p>
+        <div class="callout warn">
+          <strong>Deployment observation:</strong> the supplied Vercel build was inspected before the local API/UI corrections in this work and returned 404s for some routes. The hosted deployment has not been updated, so it may still show the old behavior. The local frontend now surfaces API failures instead of substituting fixtures. The UI is not evidence of a real Upwork API call or submission.
+        </div>
+        <p>The local frontend/API contracts have been aligned for proposal generation, approval resume, messaging, settings, and memory-rule operations. Changes remain local and have not been deployed to Vercel. Marketplace actions still use GigSim; calendar actions use the simulator unless Google OAuth is explicitly configured. Google Calendar credentials and live access were not available for this implementation.</p>
+      </section>
+
+      <section id="evidence">
+        <h2>10. Testing, reported results, and what they mean</h2>
+        <div class="grid">
+          <article class="card">
+            <h3>Tests present in the repository</h3>
+            <ul>
+              <li>Python unit/integration/contract tests for graphs, MCP schemas, memory, RAG, security, and API routes.</li>
+              <li>Playwright specs for happy path, scam defense, client messages, degraded mode, and memory update.</li>
+              <li>Graph tests check scam routing and approval interrupt/resume behavior.</li>
+            </ul>
+            <p class="small">Validated locally: 45 Python tests passed, Ruff passed on changed Python files, the frontend production build passed, Compose configuration parsed, and the full local Compose/Postgres API-restart check passed. The Playwright E2E suite and live Google/Gemini calls were not run.</p>
+          </article>
+          <article class="card">
+            <h3>Figures recorded in the submission</h3>
+            <ul>
+              <li>The retrieval runner computes Recall@5, nDCG@10, MRR, and local retrieval p95 latency on labeled examples.</li>
+              <li>Architecture comparison measures sequential and parallel orchestration of the same offline nodes on a balanced local/synthetic sample; it is not an LLM/ReAct comparison.</li>
+              <li>Gemini threshold calibration remains not measured until enough normal-app outputs have independent human labels; its runner makes no model calls.</li>
+              <li>Tool-selection results are only meaningful within the inputs and metrics recorded by their runner; they are not production outcomes.</li>
+            </ul>
+            <p class="small">Do not quote the old fixture figures as empirical results. Use the generated comparison report below and keep its dataset and measurement limitations attached to every claim.</p>
+          </article>
+        </div>
+        <h3 style="margin-top:22px">Offline architecture experiment (60 examples)</h3>
+        <p>The runner used the same deterministic node functions for sequential and parallel LangGraph execution, with 10 labeled examples in each persona/decision stratum. Both runs made zero model calls and zero marketplace writes.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Metric</th><th>Sequential</th><th>LangGraph parallel</th></tr></thead>
+            <tbody>
+              <tr><td>Decision accuracy</td><td>70.0%</td><td>70.0%</td></tr>
+              <tr><td>Bid precision / recall</td><td>62.5% / 100%</td><td>62.5% / 100%</td></tr>
+              <tr><td>Scam recall / false-positive rate</td><td>100% / 14.29%</td><td>100% / 14.29%</td></tr>
+              <tr><td>Fit evidence Recall@4</td><td>0%</td><td>0%</td></tr>
+              <tr><td>Grounded/compliant rate among predicted bids</td><td>100%</td><td>100%</td></tr>
+              <tr><td>Mean local latency</td><td>286.8 ms</td><td>273.1 ms</td></tr>
+              <tr><td>p95 local latency</td><td>406.7 ms</td><td>333.2 ms</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small">The evidence-recall result is a real failure on this sample: none of the expected gold IDs appeared in the Fit Matcher’s top four. Quality metrics are equal because both architectures execute the same node logic. The small timing difference is one local run, not a statistically controlled speedup or evidence of production generalization. See <code>evals/results/multi_agent_comparison.json</code> for the generated report.</p>
+        <div class="callout danger">
+          <strong>Evaluation caveat:</strong> retrieval metrics measure retrieval only. The architecture experiment measures local deterministic execution and predictive metrics on synthetic/local labels; it does not establish production generalization or causal quality gains. No Gemini evaluation calls are made. Human-label calibration must remain reported as not measured until the required independent labels are collected.
+        </div>
+        <h3>Implementation gaps worth being ready to discuss</h3>
+        <ul>
+          <li><strong>Model execution:</strong> offline deterministic behavior remains the default. Optional Gemini writer, critic, and entailment-review paths require <code>LLM_PROVIDER=gemini</code> and a user key; they have not been exercised here.</li>
+          <li><strong>“Dense” retrieval:</strong> the vector index is normalized TF-IDF with cosine similarity, not a neural embedding model. This is an intentionally lightweight lexical-vector baseline.</li>
+          <li><strong>“NLI” verification:</strong> offline verification is term overlap plus numeric checking. Gemini can provide an LLM entailment judgment when enabled. The reviewer-label workflow only selects a confidence threshold; it is not a dedicated NLI model or probability calibration.</li>
+          <li><strong>Calendar integration:</strong> Google OAuth, FreeBusy availability, and tentative event creation are implemented, but require user-supplied OAuth files and were not tested against a live Google account. GigSim remains the only marketplace.</li>
+          <li><strong>Persistence:</strong> development defaults to in-memory checkpoints. Production configuration selects a Postgres checkpointer and SQLite stores thread indexing, marketplace idempotency, and calendar holds. The local Compose test verified API health recovery and that an approval-paused proposal remained loadable after an API restart; no live marketplace action was taken.</li>
+          <li><strong>Live marketplace adapter:</strong> the inspected Upwork adapter returns example-shaped records; it does not make a network request. The safe, demonstrable marketplace path is GigSim.</li>
+          <li><strong>Safety rules:</strong> regex and keyword checks are explainable but easy to evade. They are a prototype guardrail, not a substitute for layered risk analysis, policy review, and human judgment.</li>
+          <li><strong>X3 verification boundary:</strong> extraction lists several language extensions, but AST symbol parsing shown here parses Python files only; verifying a code symbol does not prove a benchmark or business outcome.</li>
+        </ul>
+      </section>
+
+      <section id="viva">
+        <h2>11. Viva-ready overview</h2>
+        <h3>Suggested 60–90 second opening</h3>
+        <div class="script">
+          “My project is GigBid, a local-first freelancer copilot prototype for reviewing simulated marketplace jobs and preparing evidence-grounded drafts. The core is a LangGraph state machine: Scout supplies a job; Analyst, Risk Assessor, and Fit Matcher run as parallel roles; a decision node chooses skip, watch, or bid. The bid path prices the work, drafts a proposal, checks claims against portfolio evidence, runs critique and compliance checks, and pauses at a human approval interrupt before GigSim submission. The app uses React/TypeScript, FastAPI, local tool integrations, and optional Google Calendar. Offline behavior is deterministic; optional Gemini writer, critic, and entailment-review paths are available, while evaluation scripts make no model calls. The architecture experiment compares sequential and parallel orchestration on local synthetic data. Gemini threshold calibration remains unmeasured until independent human labels are collected. GigBid does not submit to a live marketplace.”
+        </div>
+        <h3 style="margin-top:22px">Likely questions and concise answers</h3>
+        <details><summary>1. What problem does GigBid solve?</summary><p>It prioritizes marketplace jobs by portfolio fit and risk, reduces wasted Connects, and helps prepare a tailored proposal with evidence citations before a person submits it.</p></details>
+        <details><summary>2. Why use multiple agents instead of one large prompt?</summary><p>Roles isolate responsibilities, limit tool access, and make outputs easier to inspect and test. Independent fit and risk analysis can run in parallel. The trade-off is more graph/state complexity.</p></details>
+        <details><summary>3. What is LangGraph doing?</summary><p>It represents nodes, state, edges, conditional routing, parallel branches, checkpointed threads, and a native interrupt/resume point. It is the workflow controller; it does not itself provide the underlying model intelligence.</p></details>
+        <details><summary>4. Explain the retrieval method.</summary><p>Portfolio documents are chunk-like records. BM25 finds exact terms; a custom TF-IDF cosine index supplies a second ranking; reciprocal rank fusion combines rank positions. An outcome-aware variant can boost evidence with successful outcome metadata.</p></details>
+        <details><summary>5. How do you reduce hallucinations?</summary><p>The graph cites retrieved portfolio evidence and verifies claims before critique. Offline mode uses lexical overlap and numeric checks, so it is not a robust entailment model. An optional Gemini judge path reviews entailment. Independent human labels can tune its acceptance threshold without evaluation-time model calls, but the result is not a trained NLI model or calibrated probability and remains unmeasured until labels exist.</p></details>
+        <details><summary>6. How is human approval enforced?</summary><p>The graph calls <code>interrupt()</code> before marketplace submission. Development uses an in-memory checkpointer; production configuration can use Postgres, with a SQLite thread index for pending approvals. Only explicitly approved and revalidated state routes to the simulator submission.</p></details>
+        <details><summary>7. What does MCP add?</summary><p>MCP standardizes the interface for tools, resources, and prompts. GigBid separates portfolio, marketplace, and workspace tools and associates roles with allowlists, which supports modularity and least privilege.</p></details>
+        <details><summary>8. Why build GigSim?</summary><p>It gives deterministic local behavior for search, bid submission, Connects deductions, client outcomes, messages, and scheduling—so experiments do not spend real credits or depend on a live marketplace.</p></details>
+        <details><summary>9. How does memory learn?</summary><p>It separates current graph state from durable user style rules and outcome statistics. Specific edits can be promoted by explicit heuristics; supported outcome labels update category memory. Users can inspect or remove rules.</p></details>
+        <details><summary>10. What is the X3 extension?</summary><p>It scans a repository, gathers README/tree/source metadata, extracts Python class/function names using AST, removes candidate citations whose symbols do not exist, and formats a case-study markdown document for portfolio indexing.</p></details>
+        <details><summary>11. What is the biggest current limitation?</summary><p>The marketplace is still GigSim, Google Calendar requires OAuth credentials and has not been live-tested, offline verification is heuristic, and Gemini quality remains unmeasured. The architecture comparison is local and synthetic rather than a ReAct or production comparison. The hosted Vercel build predates the local changes and has not been redeployed.</p></details>
+        <details><summary>12. How would you improve it next?</summary><p>Collect independently reviewed normal-app Gemini judgments to evaluate and select a confidence threshold, improve retrieval with tested embeddings and reranking, instrument token/cost/latency, compare against a clearly defined ReAct baseline if required, complete the Docker/Postgres restart test, and only then consider deployment.</p></details>
+      </section>
+
+      <section>
+        <h2>12. A crisp closing statement</h2>
+        <div class="callout good">
+          <strong>Viva takeaway:</strong> “GigBid is a safety-oriented agentic workflow prototype. Its strongest engineering ideas are explicit stateful orchestration, parallel role decomposition, narrowly scoped tools, evidence retrieval, bounded critique, human approval before side effects, simulator-based testing, and AST-assisted portfolio grounding. I can also clearly separate the architecture and demo claims from the parts that are currently heuristic or not connected to a live model/marketplace.”
+        </div>
+      </section>
+    </main>
+    <footer>
+      <p><strong>Sources:</strong> repository README and documentation, implementation files, test modules, evaluation artefacts, and a live read-only inspection of the supplied Vercel URL. For exact assignment marks and wording, use the instructor-provided handout.</p>
+      <p>Created as a standalone HTML study guide. It uses inline CSS and SVG; no external JavaScript or stylesheet is required. Use your browser's Print command to save a PDF.</p>
+    </footer>
+  </div>
+</body>
+</html>

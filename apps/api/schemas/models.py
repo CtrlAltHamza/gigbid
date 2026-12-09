@@ -14,7 +14,7 @@ class UserProfile(BaseModel):
     min_project_budget_usd: float
     weekly_connects_budget: int
     connected_marketplace: str = "gigsim"
-    autonomy_level: Literal["manual", "semi-autonomous", "auto-skip"] = "semi-autonomous"
+    autonomy_level: Literal["scout_only", "draft_and_ask", "full_auto"] = "draft_and_ask"
 
 class ProposalActionRequest(BaseModel):
     thread_id: str
@@ -26,10 +26,17 @@ class MessageActionRequest(BaseModel):
     thread_id: str
     action: Literal["approve", "reject", "edit"]
     edited_reply: str | None = None
+    idempotency_key: str | None = None
 
 class SettingsUpdateRequest(BaseModel):
-    weekly_connects_budget: int | None = None
-    autonomy_level: Literal["manual", "semi-autonomous", "auto-skip"] | None = None
+    max_daily_connects: int | None = None
+    hourly_rate_floor: float | None = None
+    autonomy_level: Literal["scout_only", "draft_and_ask", "full_auto"] | None = None
     minimum_fit_score: float | None = None
     maximum_risk_score: float | None = None
+
+
+class InterviewHoldRequest(BaseModel):
+    slot: str
+    action: Literal["approve", "reject"]
 

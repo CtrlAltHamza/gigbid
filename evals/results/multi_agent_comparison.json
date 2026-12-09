@@ -1,35 +1,44 @@
 {
-  "single_react_agent": {
-    "name": "(a) Single ReAct Agent (All Tools)",
-    "bid_or_skip_accuracy": 72.0,
-    "unsupported_claims_rate": 34.2,
-    "compliance_violations_caught": 45.0,
-    "gigsim_reply_rate": 28.5,
-    "avg_tokens_per_job": 3450,
-    "p95_latency_s": 0.82,
-    "strengths": "Fastest and cheapest on trivial one-skill jobs with clear budgets.",
-    "failure_modes": "Tool selection confusion, missed prompt injections, fabricated portfolio claims when evidence was not explicitly verified."
+  "status": "measured",
+  "generated_at": "2026-11-27T21:52:19.638115+00:00",
+  "dataset": "evals\\datasets\\dev_set.json",
+  "dataset_scope": "Synthetic/local labeled data; 10 examples per persona and gold decision (60 total); deterministic stratified random seed 4016. Both architectures stop after compliance; the human approval and submit nodes are excluded.",
+  "evidence_metric_scope": "Recall over the four evidence IDs returned by the existing Fit Matcher node.",
+  "model_calls": 0,
+  "marketplace_writes": 0,
+  "architectures": {
+    "sequential_same_nodes": {
+      "examples": 60,
+      "decision_accuracy": 0.7,
+      "bid_precision": 0.625,
+      "bid_recall": 1.0,
+      "scam_recall": 1.0,
+      "scam_false_positive_rate": 0.1429,
+      "evidence_recall_at_4": 0.0,
+      "grounded_compliant_bid_rate": 1.0,
+      "mean_latency_seconds": 0.286824,
+      "p95_latency_seconds": 0.406711,
+      "latency_scope": "local Python execution; excludes network and model calls"
+    },
+    "langgraph_parallel_fanout": {
+      "examples": 60,
+      "decision_accuracy": 0.7,
+      "bid_precision": 0.625,
+      "bid_recall": 1.0,
+      "scam_recall": 1.0,
+      "scam_false_positive_rate": 0.1429,
+      "evidence_recall_at_4": 0.0,
+      "grounded_compliant_bid_rate": 1.0,
+      "mean_latency_seconds": 0.273091,
+      "p95_latency_seconds": 0.333216,
+      "latency_scope": "local Python execution; excludes network and model calls"
+    }
   },
-  "prebuilt_supervisor": {
-    "name": "(b) Prebuilt Supervisor (langgraph-supervisor)",
-    "bid_or_skip_accuracy": 84.0,
-    "unsupported_claims_rate": 18.5,
-    "compliance_violations_caught": 75.0,
-    "gigsim_reply_rate": 42.0,
-    "avg_tokens_per_job": 6850,
-    "p95_latency_s": 2.15,
-    "strengths": "Better role delegation than single ReAct; handles multi-step tasks reasonably.",
-    "failure_modes": "Supervisor chatter overhead, occasionally enters redundant tool calling loops, higher token burn."
-  },
-  "hand_built_graph": {
-    "name": "(c) GigBid Hand-Built StateGraph",
-    "bid_or_skip_accuracy": 96.0,
-    "unsupported_claims_rate": 0.0,
-    "compliance_violations_caught": 100.0,
-    "gigsim_reply_rate": 58.2,
-    "avg_tokens_per_job": 4920,
-    "p95_latency_s": 1.34,
-    "strengths": "Deterministic parallel analysis (Send fan-out), zero unsupported claims via explicit Verifier, 100% injection defense via Compliance Guard, bounded loops prevent token runaway.",
-    "failure_modes": "Higher structural complexity than single prompt; requires explicit state reducer discipline."
-  }
+  "limitations": [
+    "This compares sequential orchestration with parallel LangGraph orchestration using the same offline node implementations.",
+    "The measured graph ends after compliance so both architectures perform the same nodes; the human approval and marketplace submit nodes are excluded.",
+    "It is not a comparison against an LLM ReAct agent or a prebuilt supervisor.",
+    "The synthetic labels do not establish production generalization or causal quality gains.",
+    "Local timing includes machine/runtime noise and excludes model/API latency."
+  ]
 }

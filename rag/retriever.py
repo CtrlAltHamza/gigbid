@@ -19,6 +19,7 @@ VARIANT_REGISTRY: dict[str, Callable[..., list[dict[str, Any]]]] = {
     "v2": v2_hybrid.retrieve,
     "v2_hybrid": v2_hybrid.retrieve,
     "v3": v3_cross_encoder.retrieve,
+    "v3_lexical_rerank": v3_cross_encoder.retrieve,
     "v3_cross_encoder": v3_cross_encoder.retrieve,
     "v4": v4_outcome_aware.retrieve,
     "v4_outcome_aware": v4_outcome_aware.retrieve,

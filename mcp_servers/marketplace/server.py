@@ -11,13 +11,13 @@ from mcp_servers.marketplace.schemas import (
     ProposalResponse, MessageResponse
 )
 from mcp_servers.marketplace.audit import log_audit_event
+from mcp_servers.marketplace.idempotency import execute_idempotently
 
 # Initialize FastMCP Server
 mcp = FastMCP("gigbid-marketplace-server")
 
 # Shared backend engine (can connect to GigSim via in-process or HTTP)
 engine = GigSimEngine()
-idempotency_cache: dict[str, Any] = {}
 
 # ----------------- READ TOOLS -----------------
 
@@ -89,37 +89,49 @@ def create_proposal_draft_tool(
     evidence_ids: list[str] = [],
     freelancer_id: str = "default"
 ) -> dict[str, Any]:
-    # Idempotency check
-    if idempotency_key in idempotency_cache:
-        return idempotency_cache[idempotency_key]
-
-    job = engine.get_job(job_id)
-    if not job:
-        raise ValueError(f"Job '{job_id}' not found")
-
-    draft = {
-        "draft_id": f"draft-{uuid.uuid4().hex[:8]}",
+    request = {
         "job_id": job_id,
-        "freelancer_id": freelancer_id,
         "bid_amount_usd": bid_amount_usd,
         "estimated_duration_days": estimated_duration_days,
         "cover_letter": cover_letter,
         "screening_answers": screening_answers,
         "evidence_ids": evidence_ids,
-        "connects_required": job.connects_cost,
-        "status": "pending_human_approval",
-        "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        "idempotency_key": idempotency_key
     }
-    
-    idempotency_cache[idempotency_key] = draft
-    log_audit_event(
-        user=freelancer_id,
-        tool="create_proposal_draft",
-        arguments={"job_id": job_id, "bid": bid_amount_usd, "idempotency_key": idempotency_key},
-        result=draft
+
+    def create_draft() -> dict[str, Any]:
+        job = engine.get_job(job_id)
+        if not job:
+            raise ValueError(f"Job '{job_id}' not found")
+
+        draft = {
+            "draft_id": f"draft-{uuid.uuid4().hex[:8]}",
+            "job_id": job_id,
+            "freelancer_id": freelancer_id,
+            "bid_amount_usd": bid_amount_usd,
+            "estimated_duration_days": estimated_duration_days,
+            "cover_letter": cover_letter,
+            "screening_answers": screening_answers,
+            "evidence_ids": evidence_ids,
+            "connects_required": job.connects_cost,
+            "status": "pending_human_approval",
+            "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "idempotency_key": idempotency_key
+        }
+        log_audit_event(
+            user=freelancer_id,
+            tool="create_proposal_draft",
+            arguments={"job_id": job_id, "bid": bid_amount_usd, "idempotency_key": idempotency_key},
+            result=draft
+        )
+        return draft
+
+    return execute_idempotently(
+        key=idempotency_key,
+        operation="create_proposal_draft",
+        user_id=freelancer_id,
+        request=request,
+        execute=create_draft,
     )
-    return draft
 
 @mcp.tool(
     name="submit_proposal",
@@ -136,10 +148,6 @@ def submit_proposal_tool(
     evidence_ids: list[str] = [],
     freelancer_id: str = "default"
 ) -> dict[str, Any]:
-    # Check idempotency
-    if idempotency_key in idempotency_cache and not dry_run:
-        return idempotency_cache[idempotency_key]
-
     submission = ProposalSubmission(
         job_id=job_id,
         freelancer_id=freelancer_id,
@@ -152,18 +160,34 @@ def submit_proposal_tool(
         idempotency_key=idempotency_key
     )
 
-    result = engine.submit_proposal(submission)
-    
-    if not dry_run:
-        idempotency_cache[idempotency_key] = result
+    def submit() -> dict[str, Any]:
+        result = engine.submit_proposal(submission)
         log_audit_event(
             user=freelancer_id,
             tool="submit_proposal",
             arguments={"job_id": job_id, "bid": bid_amount_usd, "idempotency_key": idempotency_key, "dry_run": False},
             result=result
         )
+        return result
 
-    return result
+    if dry_run:
+        return engine.submit_proposal(submission)
+
+    request = {
+        "job_id": job_id,
+        "bid_amount_usd": bid_amount_usd,
+        "estimated_duration_days": estimated_duration_days,
+        "cover_letter": cover_letter,
+        "screening_answers": screening_answers,
+        "evidence_ids": evidence_ids,
+    }
+    return execute_idempotently(
+        key=idempotency_key,
+        operation="submit_proposal",
+        user_id=freelancer_id,
+        request=request,
+        execute=submit,
+    )
 
 @mcp.tool(
     name="send_message",
@@ -177,9 +201,6 @@ def send_message_tool(
     sender_id: str = "default",
     dry_run: bool = False
 ) -> dict[str, Any]:
-    if idempotency_key in idempotency_cache and not dry_run:
-        return idempotency_cache[idempotency_key]
-
     if dry_run:
         return {
             "dry_run": True,
@@ -189,17 +210,24 @@ def send_message_tool(
             "will_send": True
         }
 
-    msg = engine.send_message(thread_id, sender_id, recipient_id, content)
-    result = msg.model_dump()
-    idempotency_cache[idempotency_key] = result
+    def send() -> dict[str, Any]:
+        msg = engine.send_message(thread_id, sender_id, recipient_id, content)
+        result = msg.model_dump()
+        log_audit_event(
+            user=sender_id,
+            tool="send_message",
+            arguments={"thread_id": thread_id, "recipient": recipient_id, "idempotency_key": idempotency_key},
+            result=result
+        )
+        return result
 
-    log_audit_event(
-        user=sender_id,
-        tool="send_message",
-        arguments={"thread_id": thread_id, "recipient": recipient_id, "idempotency_key": idempotency_key},
-        result=result
+    return execute_idempotently(
+        key=idempotency_key,
+        operation="send_message",
+        user_id=sender_id,
+        request={"thread_id": thread_id, "recipient_id": recipient_id, "content": content},
+        execute=send,
     )
-    return result
 
 if __name__ == "__main__":
     mcp.run()

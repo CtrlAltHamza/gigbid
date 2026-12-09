@@ -56,7 +56,9 @@ def test_bid_graph_interrupt_and_resume():
 
     initial_state = {
         "job": SAMPLE_VALID_JOB,
-        "persona_id": "ai_engineer"
+        "persona_id": "ai_engineer",
+        "thread_id": thread_id,
+        "submission_idempotency_key": f"test-proposal:{thread_id}",
     }
 
     # 1. Run until human approval gate interrupts
@@ -74,8 +76,8 @@ def test_bid_graph_interrupt_and_resume():
 
     # 2. Resume graph with human approval and user edit
     resume_response = {
+        "action": "approve",
         "approved": True,
-        "user_edits": "I delivered a verified customer churn baseline [cs-ai-01] with 94% precision. Ready to implement your deliverable."
     }
 
     # Resume execution using Command or input update
@@ -85,3 +87,30 @@ def test_bid_graph_interrupt_and_resume():
     assert resumed_result["approval_status"] == "approved"
     assert "submission_result" in resumed_result
     assert resumed_result["submission_result"]["status"] in ["submitted", "viewed", "replied", "interview", "hired"]
+
+def test_bid_graph_pauses_after_unsupported_human_edit():
+    graph = build_bid_graph(checkpointer=MemorySaver())
+    thread_id = str(uuid.uuid4())
+    config = {"configurable": {"thread_id": thread_id}}
+    initial_state = {
+        "job": SAMPLE_VALID_JOB,
+        "persona_id": "ai_engineer",
+        "thread_id": thread_id,
+        "submission_idempotency_key": f"test-proposal:{thread_id}",
+    }
+
+    graph.invoke(initial_state, config=config)
+    from langgraph.types import Command
+    resumed = graph.invoke(
+        Command(resume={
+            "action": "edit",
+            "approved": True,
+            "user_edits": "I won an Olympic gold medal in rocket engineering.",
+        }),
+        config=config,
+    )
+
+    snapshot = graph.get_state(config)
+    assert snapshot.next == ("human_approval",)
+    assert "submission_result" not in resumed
+    assert snapshot.tasks[0].interrupts[0].value["validation_error"]

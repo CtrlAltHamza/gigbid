@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { api } from '../lib/api';
+import { JobDetail } from '../types';
 import { 
   ArrowLeft, 
   ShieldAlert, 
@@ -7,7 +9,6 @@ import {
   CheckCircle, 
   DollarSign, 
   Clock, 
-  FileCheck2, 
   Layers, 
   User, 
   PenTool, 
@@ -15,11 +16,54 @@ import {
 } from 'lucide-react';
 
 export const JobDetailView: React.FC = () => {
-  const { selectedJobId, jobs, proposals, setCurrentView, openProposalStudio } = useApp();
+  const {
+    selectedJobId,
+    jobs,
+    proposals,
+    settings,
+    setCurrentView,
+    openProposalStudio,
+    generateProposalAction,
+  } = useApp();
 
-  const job = jobs.find(j => j.id === selectedJobId) || jobs[0];
-  const proposal = proposals.find(p => p.job_id === job.id);
-  const isScam = job.risk_level === 'scam';
+  const job = jobs.find(j => j.id === selectedJobId);
+  const proposal = job ? proposals.find(p => p.job_id === job.id) : undefined;
+  const [detail, setDetail] = useState<JobDetail | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!job) {
+      setDetail(null);
+      return;
+    }
+
+    let active = true;
+    setDetail(null);
+    setDetailError(null);
+    api.getJobDetail(job.id, settings.persona).then(result => {
+      if (active) setDetail(result);
+    }).catch(error => {
+      if (active) setDetailError(String(error));
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [job?.id, settings.persona]);
+
+  if (!job) {
+    return (
+      <div className="rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center">
+        <h1 className="text-xl font-bold text-white">Select a job to inspect</h1>
+        <button onClick={() => setCurrentView('inbox')} className="mt-4 text-sm text-indigo-300">
+          Return to Job Inbox
+        </button>
+      </div>
+    );
+  }
+
+  const isScam = detail?.risk_report.risk_level === 'scam' || job.risk_level === 'scam';
+  const riskLevel = detail?.risk_report.risk_level || job.risk_level;
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
@@ -43,8 +87,24 @@ export const JobDetailView: React.FC = () => {
               <span>Open in Proposal Studio</span>
             </button>
           )}
+          {!proposal && !isScam && (
+            <button
+              onClick={() => void generateProposalAction(job.id, settings.persona)}
+              className="bg-indigo-600 hover:bg-indigo-500 text-white text-xs px-4 py-2 rounded-xl font-bold flex items-center space-x-2 transition shadow-lg shadow-indigo-600/30"
+            >
+              <PenTool className="w-3.5 h-3.5" />
+              <span>Generate Proposal Draft</span>
+            </button>
+          )}
         </div>
       </div>
+
+      {detailError && (
+        <div className="flex items-start gap-2 rounded-xl border border-rose-800 bg-rose-950/30 p-4 text-xs text-rose-300">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>Could not load detailed risk, evidence, and pricing data: {detailError}</span>
+        </div>
+      )}
 
       {/* Main Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -128,12 +188,16 @@ export const JobDetailView: React.FC = () => {
                   Requirement-to-Evidence Grounding Matrix
                 </h2>
               </div>
-              <span className="text-xs text-slate-400">Retriever: V4 Outcome-Aware + Cross-Encoder</span>
+              <span className="text-xs text-slate-400">Retrieved portfolio evidence</span>
             </div>
 
-            {(!job.requirement_matches || job.requirement_matches.length === 0) ? (
+            {!detail ? (
               <div className="bg-slate-950/60 p-6 rounded-xl text-center text-xs text-slate-400 border border-slate-800">
-                No verified evidence matches found for this job (or job was flagged as scam).
+                {detailError ? 'Evidence retrieval is unavailable.' : 'Retrieving portfolio evidence…'}
+              </div>
+            ) : detail.requirement_matrix.length === 0 ? (
+              <div className="bg-slate-950/60 p-6 rounded-xl text-center text-xs text-slate-400 border border-slate-800">
+                No portfolio evidence was returned for this job.
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -143,24 +207,24 @@ export const JobDetailView: React.FC = () => {
                       <th className="py-2.5 px-3">Job Requirement</th>
                       <th className="py-2.5 px-3">Portfolio Case Study</th>
                       <th className="py-2.5 px-3">Grounding Excerpt</th>
-                      <th className="py-2.5 px-3 text-right">Similarity</th>
+                      <th className="py-2.5 px-3 text-right">Retrieval score</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/80">
-                    {(job.requirement_matches || []).map((match, idx) => (
+                    {detail.requirement_matrix.map((match, idx) => (
                       <tr key={idx} className="hover:bg-slate-800/30 transition">
                         <td className="py-3 px-3 font-medium text-slate-200 align-top max-w-[160px]">
                           {match.requirement}
                         </td>
                         <td className="py-3 px-3 text-indigo-400 align-top max-w-[160px]">
-                          <span className="font-semibold block">{match.evidence_id}</span>
-                          <span className="text-[11px] text-slate-400">{match.evidence_title}</span>
+                          <span className="font-semibold block">{match.evidence_id || 'Evidence item'}</span>
+                          <span className="text-[11px] text-slate-400">{match.evidence_title || 'Untitled item'}</span>
                         </td>
                         <td className="py-3 px-3 text-slate-300 text-[11px] align-top leading-relaxed">
-                          "{match.excerpt}"
+                          "{match.key_quote}"
                         </td>
                         <td className="py-3 px-3 text-right font-mono font-bold text-emerald-400 align-top">
-                          {(match.score * 100).toFixed(0)}%
+                          {match.similarity_score === null ? '—' : match.similarity_score.toFixed(2)}
                         </td>
                       </tr>
                     ))}
@@ -185,6 +249,8 @@ export const JobDetailView: React.FC = () => {
               </span>
               {isScam ? (
                 <ShieldAlert className="w-5 h-5 text-rose-400" />
+              ) : riskLevel === 'medium' ? (
+                <AlertCircle className="w-5 h-5 text-amber-400" />
               ) : (
                 <ShieldCheck className="w-5 h-5 text-emerald-400" />
               )}
@@ -192,34 +258,37 @@ export const JobDetailView: React.FC = () => {
 
             <div className="flex items-center space-x-3">
               <div className="text-3xl font-black text-white">
-                {(job.scam_score * 100).toFixed(0)}%
+                {((detail?.risk_report.scam_score ?? job.scam_score) * 100).toFixed(0)}%
               </div>
               <div>
-                <div className={`text-xs font-bold uppercase ${isScam ? 'text-rose-400' : 'text-emerald-400'}`}>
-                  {isScam ? 'High Scam Risk' : 'Low Scam Risk'}
+                <div className={`text-xs font-bold uppercase ${isScam ? 'text-rose-400' : riskLevel === 'medium' ? 'text-amber-400' : 'text-emerald-400'}`}>
+                  {isScam ? 'Risk rule triggered' : riskLevel === 'medium' ? 'Review recommended' : 'No blocking rule triggered'}
                 </div>
-                <div className="text-[11px] text-slate-400">Assessed by Risk Assessor Agent</div>
+                <div className="text-[11px] text-slate-400">Deterministic risk checks</div>
               </div>
             </div>
 
-            {isScam ? (
-              <div className="space-y-2 pt-2 border-t border-rose-900/60">
-                <div className="text-xs font-semibold text-rose-200">Scam Detection Reasoning:</div>
-                <p className="text-xs text-rose-300 leading-relaxed">{job.scam_reasoning}</p>
-                <div className="text-xs font-semibold text-rose-200 pt-1">Red Flags:</div>
-                <ul className="space-y-1 text-xs text-rose-300/90 list-disc list-inside">
-                  {(job.red_flags || []).map((flag, idx) => (
+            <div className="space-y-2 pt-2 border-t border-slate-800">
+              <p className="text-xs text-slate-300 leading-relaxed">
+                {detail?.risk_report.recommendation || job.scam_reasoning || 'Risk checks are loading.'}
+              </p>
+              <p className="text-[11px] text-slate-400">
+                Client payment status: {detail?.client_payment_verified === true ? 'verified in GigSim' : detail?.client_payment_verified === false ? 'not verified in GigSim' : 'unknown'}
+              </p>
+              {(detail?.risk_report.warning_signals || job.red_flags || []).length > 0 && (
+                <>
+                  <div className="text-xs font-semibold text-rose-200 pt-1">Risk signals:</div>
+                  <ul className="space-y-1 text-xs text-rose-300/90 list-disc list-inside">
+                    {(detail?.risk_report.warning_signals || job.red_flags || []).map((flag, idx) => (
                     <li key={idx}>{flag}</li>
                   ))}
-                </ul>
-              </div>
-            ) : (
-              <div className="space-y-2 pt-2 border-t border-slate-800 text-xs text-slate-300">
-                <p className="text-emerald-400 font-medium">✓ Client has verified payment method.</p>
-                <p className="text-emerald-400 font-medium">✓ Zero off-platform contact keywords found.</p>
-                <p className="text-emerald-400 font-medium">✓ Budget is within normal market quartiles.</p>
-              </div>
-            )}
+                  </ul>
+                </>
+              )}
+              <p className="text-[11px] text-slate-500">
+                A low score is not a guarantee of safety; review listing details before bidding.
+              </p>
+            </div>
           </div>
 
           {/* Pricing Rationale Card */}
@@ -227,28 +296,26 @@ export const JobDetailView: React.FC = () => {
             <div className="flex items-center space-x-2">
               <DollarSign className="w-4 h-4 text-emerald-400" />
               <h3 className="text-xs font-bold uppercase tracking-wider text-white">
-                Pricing Engine Rationale
+                Deterministic Pricing Estimate
               </h3>
             </div>
 
             <p className="text-xs text-slate-300 leading-relaxed bg-slate-950/60 p-3.5 rounded-xl border border-slate-800">
-              {job.pricing_rationale}
+              {detail
+                ? detail.pricing_quote?.rationale || 'No positive posted budget is available for a pricing estimate.'
+                : detailError ? 'Pricing estimate could not be loaded.' : 'Pricing estimate is loading.'}
             </p>
 
             <div className="space-y-2 text-xs text-slate-400 border-t border-slate-800 pt-3">
               <div className="flex justify-between">
                 <span>Connects Cost:</span>
-                <span className="font-semibold text-amber-400">{job.connects_cost} Connects</span>
+                <span className="font-semibold text-amber-400">{detail?.pricing_quote?.connects_cost ?? job.connects_cost} Connects</span>
               </div>
               <div className="flex justify-between">
-                <span>Estimated Value:</span>
+                <span>Recommended bid:</span>
                 <span className="font-semibold text-white">
-                  ${job.budget_max.toLocaleString()}
+                  {detail?.pricing_quote ? `$${detail.pricing_quote.recommended_bid_usd.toLocaleString()}` : 'Not available'}
                 </span>
-              </div>
-              <div className="flex justify-between">
-                <span>Expected Value ROI:</span>
-                <span className="font-semibold text-emerald-400">~12.4x</span>
               </div>
             </div>
           </div>

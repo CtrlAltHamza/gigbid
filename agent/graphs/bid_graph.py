@@ -1,4 +1,3 @@
-import uuid
 from typing import Any, Literal
 from langgraph.graph import StateGraph, START, END
 from langgraph.checkpoint.memory import MemorySaver
@@ -17,6 +16,8 @@ from agent.nodes.critic import critic_node
 from agent.nodes.compliance import compliance_node
 from mcp_servers.marketplace.server import submit_proposal_tool
 from agent.memory.promotion_rules import promote_user_edit_to_style_memory, promote_outcome_to_memory
+from agent.memory.store import memory_store
+from rag.verify import verify_claims
 
 def decision_node(state: GigBidState) -> dict[str, Any]:
     """Decision node: Evaluates risk and fit reports to decide skip vs watch vs bid."""
@@ -65,6 +66,14 @@ def route_critic(state: GigBidState) -> Literal["writer", "compliance"]:
         return "writer"
     return "compliance"
 
+def route_verifier(state: GigBidState) -> Literal["critic", "__end__"]:
+    verification = state.get("claim_verification", {})
+    return "critic" if verification.get("can_submit", False) else "__end__"
+
+def route_compliance(state: GigBidState) -> Literal["human_approval", "__end__"]:
+    verdict = state.get("compliance_verdict", {})
+    return "human_approval" if verdict.get("compliant", False) else "__end__"
+
 def human_approval_node(state: GigBidState) -> dict[str, Any]:
     """
     Human Approval Gate:
@@ -76,43 +85,111 @@ def human_approval_node(state: GigBidState) -> dict[str, Any]:
     quote = state.get("price_quote", {})
     risk = state.get("risk_report", {})
 
-    # Compute dry_run preview
-    idempotency_key = f"dry-run-{draft.get('job_id', 'unknown')}-{uuid.uuid4().hex[:6]}"
-    dry_run_preview = {
-        "dry_run": True,
-        "job_id": draft.get("job_id"),
-        "bid_amount_usd": quote.get("recommended_bid_usd", 400.0),
-        "connects_cost": quote.get("connects_cost", 6),
-        "idempotency_key": idempotency_key
-    }
+    job_id = draft.get("job_id") or job.get("job_id")
+    submission_key = state.get("submission_idempotency_key") or (
+        f"proposal:{state.get('thread_id', job_id)}:{job_id}"
+    )
+    dry_run_preview = submit_proposal_tool(
+        job_id=job_id,
+        bid_amount_usd=quote.get("recommended_bid_usd", 400.0),
+        estimated_duration_days=14,
+        cover_letter=draft.get("cover_letter", ""),
+        screening_answers=draft.get("screening_answers", []),
+        evidence_ids=draft.get("evidence_ids", []),
+        idempotency_key=f"preview:{submission_key}",
+        dry_run=True,
+    )
 
     approval_payload = {
-        "job_id": job.get("job_id"),
+        "job_id": job_id,
         "job_title": job.get("title"),
         "proposal_draft": draft,
         "evidence_items": state.get("evidence", []),
         "risk_report": risk,
         "price_quote": quote,
         "dry_run_preview": dry_run_preview,
-        "instructions": "Approve, edit draft, or reject with reason."
+        "instructions": "Approve, edit draft, or reject with reason.",
     }
 
-    # Pause execution until human resumes via UI
-    user_response = interrupt(approval_payload)
+    original_text = draft.get("cover_letter", "")
+    candidate_text = original_text
+    user_edits = None
+    rejection_reason = None
+    approved = False
+    edit_verification = state.get("claim_verification", {})
+    edit_compliance = state.get("compliance_verdict", {})
 
-    # Process human response
-    approved = user_response.get("approved", True) if isinstance(user_response, dict) else True
-    user_edits = user_response.get("user_edits") if isinstance(user_response, dict) else None
-    rejection_reason = user_response.get("rejection_reason") if isinstance(user_response, dict) else None
+    for _ in range(3):
+        approval_payload["proposal_draft"] = {**draft, "cover_letter": candidate_text}
+        user_response = interrupt(approval_payload)
+        approval_payload.pop("validation_error", None)
+        approval_payload.pop("claim_verification", None)
+        approval_payload.pop("compliance_verdict", None)
+        if not isinstance(user_response, dict):
+            user_response = {}
 
-    # Style memory promotion rule on user edits
-    if user_edits and user_edits != draft.get("cover_letter"):
-        promoted_rule = promote_user_edit_to_style_memory(draft.get("cover_letter", ""), user_edits)
-        draft["cover_letter"] = user_edits
+        action = user_response.get("action")
+        approved = bool(user_response.get("approved", action == "approve"))
+        user_edits = user_response.get("user_edits")
+        rejection_reason = user_response.get("rejection_reason")
+        if not approved:
+            break
+
+        if action == "reject":
+            approved = False
+            break
+
+        if action == "edit" or (user_edits is not None and user_edits != candidate_text):
+            candidate_text = user_edits or ""
+            if not candidate_text.strip():
+                approval_payload["validation_error"] = "The proposal cannot be empty."
+                continue
+
+            verification = verify_claims(candidate_text, state.get("evidence", []))
+            edit_verification = verification
+            if not verification["can_submit"] or verification["verified_draft"] != candidate_text:
+                candidate_text = verification["verified_draft"]
+                approval_payload["validation_error"] = (
+                    "Unsupported or partly supported factual claims were removed. Review and approve "
+                    "the resulting text before it can be submitted."
+                )
+                approval_payload["claim_verification"] = verification
+                continue
+
+            edited_state = {**state, "proposal_draft": {**draft, "cover_letter": candidate_text}}
+            checked = compliance_node(edited_state)
+            verdict = checked.get("compliance_verdict", {})
+            edit_compliance = verdict
+            sanitized = checked.get("proposal_draft", {}).get("cover_letter", candidate_text)
+            if not verdict.get("compliant", False) or sanitized != candidate_text:
+                candidate_text = sanitized
+                approval_payload["validation_error"] = (
+                    "The edited text violates a platform rule or was changed by the compliance guard. "
+                    "Review the safe text and approve it explicitly."
+                )
+                approval_payload["compliance_verdict"] = verdict
+                continue
+        if len(candidate_text.strip()) < 20:
+            approved = False
+            rejection_reason = "Proposal must contain at least 20 non-whitespace characters."
+            break
+        break
+    else:
+        approved = False
+        rejection_reason = "Approval validation limit reached; regenerate the draft for review."
+
+    if approved:
+        draft["cover_letter"] = candidate_text
+        if candidate_text != original_text:
+            promote_user_edit_to_style_memory(original_text, candidate_text)
+    elif action == "reject" and rejection_reason and rejection_reason.strip():
+        memory_store.add_style_rule(f"Rejected proposal feedback: {rejection_reason.strip()}")
 
     return {
         "approval_status": "approved" if approved else "rejected",
         "proposal_draft": draft,
+        "claim_verification": edit_verification,
+        "compliance_verdict": edit_compliance,
         "user_edits": user_edits,
         "rejection_reason": rejection_reason,
         "dry_run_preview": dry_run_preview,
@@ -120,16 +197,25 @@ def human_approval_node(state: GigBidState) -> dict[str, Any]:
     }
 
 def route_approval(state: GigBidState) -> Literal["marketplace_submit", "__end__"]:
-    status = state.get("approval_status", "approved")
+    status = state.get("approval_status", "pending")
     if status == "approved":
         return "marketplace_submit"
     return "__end__"
 
 def marketplace_submit_node(state: GigBidState) -> dict[str, Any]:
     """Submits approved proposal to Marketplace MCP using idempotency key."""
+    if state.get("approval_status") != "approved":
+        raise ValueError("Marketplace write blocked: proposal has no human approval.")
+    if not state.get("claim_verification", {}).get("can_submit", False):
+        raise ValueError("Marketplace write blocked: proposal claims are not grounded.")
+    if not state.get("compliance_verdict", {}).get("compliant", False):
+        raise ValueError("Marketplace write blocked: compliance checks did not pass.")
+
     draft = state.get("proposal_draft", {})
     quote = state.get("price_quote", {})
-    idempotency_key = f"submit-{draft.get('job_id')}-{uuid.uuid4().hex[:8]}"
+    idempotency_key = state.get("submission_idempotency_key") or (
+        f"proposal:{state.get('thread_id', draft.get('job_id'))}:{draft.get('job_id')}"
+    )
 
     result = submit_proposal_tool(
         job_id=draft.get("job_id"),
@@ -190,7 +276,11 @@ def build_bid_graph(checkpointer: Any | None = None):
     # Sequential execution: Pricing -> Writer -> Verifier -> Critic
     graph.add_edge("pricing", "writer")
     graph.add_edge("writer", "verifier")
-    graph.add_edge("verifier", "critic")
+    graph.add_conditional_edges(
+        "verifier",
+        route_verifier,
+        {"critic": "critic", "__end__": END}
+    )
 
     # Bounded Critic Loop: Writer <-> Critic (max 2 revisions)
     graph.add_conditional_edges(
@@ -200,7 +290,11 @@ def build_bid_graph(checkpointer: Any | None = None):
     )
 
     # Compliance Guard -> Human Approval Gate -> Submit
-    graph.add_edge("compliance", "human_approval")
+    graph.add_conditional_edges(
+        "compliance",
+        route_compliance,
+        {"human_approval": "human_approval", "__end__": END}
+    )
     graph.add_conditional_edges(
         "human_approval",
         route_approval,

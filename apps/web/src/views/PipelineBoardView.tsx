@@ -1,17 +1,9 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { 
-  Kanban, 
-  DollarSign, 
   User, 
-  ArrowRight, 
-  Clock, 
-  Filter, 
-  CheckCircle, 
-  ChevronRight,
-  MoreVertical
+  Filter,
 } from 'lucide-react';
-import { Proposal } from '../types';
 
 type PipelineStage = 'drafted' | 'submitted' | 'viewed' | 'replied' | 'interview' | 'hired' | 'lost';
 
@@ -29,79 +21,7 @@ export const PipelineBoardView: React.FC = () => {
   const { proposals, openProposalStudio } = useApp();
   const [filterPersona, setFilterPersona] = useState<string>('all');
 
-  // Local state for moving cards around in pipeline
-  const [pipelineProposals, setPipelineProposals] = useState<Proposal[]>([
-    ...proposals,
-    {
-      id: "prop-ai-099",
-      job_id: "job-ai-099",
-      job_title: "FastAPI + Qdrant Semantic Search Service",
-      client: "BioData Core",
-      persona: "ai_engineer",
-      draft_content: "Delivered sub-50ms vector query service...",
-      bid_amount: 3200,
-      estimated_hours: 40,
-      turnaround_days: 10,
-      critic_review: { specificity_score: 9, evidence_groundedness_score: 9.2, client_alignment_score: 9.1, overall_score: 9.1, comments: [], suggestions: [] },
-      compliance_check: { passed: true, violations: [], no_off_platform_contact: true, no_unpaid_free_work: true, no_credential_sharing: true },
-      cited_evidence: [],
-      status: "replied",
-      connects_used: 16,
-      created_at: "Yesterday",
-      updated_at: "Yesterday"
-    },
-    {
-      id: "prop-ai-098",
-      job_id: "job-ai-098",
-      job_title: "Enterprise Agentic Workflow with LangGraph Checkpoints",
-      client: "FinLeap Capital",
-      persona: "ai_engineer",
-      draft_content: "Architected multi-agent graph with PostgreSQL persistence...",
-      bid_amount: 5500,
-      estimated_hours: 60,
-      turnaround_days: 21,
-      critic_review: { specificity_score: 9.5, evidence_groundedness_score: 9.8, client_alignment_score: 9.6, overall_score: 9.6, comments: [], suggestions: [] },
-      compliance_check: { passed: true, violations: [], no_off_platform_contact: true, no_unpaid_free_work: true, no_credential_sharing: true },
-      cited_evidence: [],
-      status: "interview",
-      connects_used: 16,
-      created_at: "3 days ago",
-      updated_at: "Today"
-    },
-    {
-      id: "prop-ai-095",
-      job_id: "job-ai-095",
-      job_title: "LLM Hallucination Reduction System with NLI",
-      client: "NovaGen AI",
-      persona: "ai_engineer",
-      draft_content: "Implemented atomic claim verifier...",
-      bid_amount: 4800,
-      estimated_hours: 50,
-      turnaround_days: 14,
-      critic_review: { specificity_score: 9.6, evidence_groundedness_score: 9.7, client_alignment_score: 9.5, overall_score: 9.6, comments: [], suggestions: [] },
-      compliance_check: { passed: true, violations: [], no_off_platform_contact: true, no_unpaid_free_work: true, no_credential_sharing: true },
-      cited_evidence: [],
-      status: "hired",
-      connects_used: 16,
-      created_at: "1 week ago",
-      updated_at: "2 days ago"
-    }
-  ]);
-
-  const moveStage = (proposalId: string, direction: 'next' | 'prev') => {
-    setPipelineProposals(prev => prev.map(p => {
-      if (p.id === proposalId) {
-        const currentIndex = STAGES.findIndex(s => s.id === p.status);
-        const newIndex = direction === 'next' 
-          ? Math.min(STAGES.length - 1, currentIndex + 1)
-          : Math.max(0, currentIndex - 1);
-        return { ...p, status: STAGES[newIndex].id };
-      }
-      return p;
-    }));
-  };
-
-  const filteredProposals = pipelineProposals.filter(p => {
+  const filteredProposals = proposals.filter(p => {
     if (filterPersona !== 'all' && p.persona !== filterPersona) return false;
     return true;
   });
@@ -192,23 +112,6 @@ export const PipelineBoardView: React.FC = () => {
                           ${card.bid_amount.toLocaleString()}
                         </span>
 
-                        {/* Move stage controls */}
-                        <div className="flex items-center space-x-1 opacity-80 group-hover:opacity-100 transition">
-                          <button
-                            onClick={() => moveStage(card.id, 'prev')}
-                            title="Move back"
-                            className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-1.5 py-0.5 rounded text-[10px]"
-                          >
-                            ◀
-                          </button>
-                          <button
-                            onClick={() => moveStage(card.id, 'next')}
-                            title="Advance stage"
-                            className="bg-indigo-600 hover:bg-indigo-500 text-white px-1.5 py-0.5 rounded text-[10px]"
-                          >
-                            ▶
-                          </button>
-                        </div>
                       </div>
                     </div>
                   ))

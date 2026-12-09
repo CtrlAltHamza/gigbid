@@ -1,6 +1,7 @@
-Configuration,Recall@5,nDCG@10,Unsupported Claim Rate,GigSim Reply Rate,p95 Latency (s)
-Full System (Hybrid BM25+Dense + Decomp + Outcome + Verification),0.884,0.862,0.0,0.582,0.045
-Ablation 1: Minus BM25 (Dense Semantic Only),0.741,0.718,0.0,0.465,0.038
-Ablation 2: Minus Requirement Decomposition (Single Query Only),0.718,0.695,0.0,0.44,0.022
-Ablation 3: Minus Outcome-Aware Ranking (No Won Proposal Boost),0.852,0.81,0.0,0.495,0.041
-Ablation 4: Minus Claim Verification (Raw Draft to Critic),0.884,0.862,0.285,0.38,0.032
+Variant,Variant Key,Description,Recall@5,nDCG@10,MRR,p95 Latency (s),Evaluated Jobs,Latency Scope
+V0,v0_naive,Naive TF-IDF cosine baseline,0.15,0.064,0.0369,0.0817,60,local retrieval execution only
+V1,v1_decomposition,Requirement decomposition + RRF,0.2,0.1259,0.1014,0.0914,60,local retrieval execution only
+V2,v2_hybrid,BM25 + TF-IDF cosine RRF,0.1667,0.0731,0.0433,0.1051,60,local retrieval execution only
+V3,v3_lexical_rerank,Hybrid retrieval + lexical heuristic reranking,0.2167,0.1058,0.0697,0.11,60,local retrieval execution only
+V4,v4_outcome_aware,Hybrid retrieval + outcome-aware ranking,0.1667,0.0731,0.0433,0.1087,60,local retrieval execution only
+V8,v8_corrective,Corrective retrieval with query expansion,0.1667,0.0731,0.0433,0.0962,60,local retrieval execution only

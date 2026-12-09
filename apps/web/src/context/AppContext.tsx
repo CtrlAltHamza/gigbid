@@ -1,7 +1,22 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Job, Proposal, MessageThread, AgentRun, MemoryRule, UserSettings, AnalyticsSummary, PersonaType } from '../types';
 import { api } from '../lib/api';
-import { INITIAL_JOBS, INITIAL_PROPOSALS, INITIAL_MESSAGES, INITIAL_RUNS, INITIAL_RULES, INITIAL_ANALYTICS } from '../lib/mockData';
+
+const EMPTY_ANALYTICS: AnalyticsSummary = {
+  proposals_sent: 0,
+  won_count: 0,
+  replied_count: 0,
+  interview_count: 0,
+  hired_count: 0,
+  reply_rate: 0,
+  hire_rate: 0,
+  connects_spent: 0,
+  connects_roi: null,
+  total_revenue_usd: null,
+  avg_latency_seconds: null,
+  avg_cost_per_bid_usd: null,
+  outcomes_breakdown: {},
+};
 
 export type AppView = 
   | 'onboarding'
@@ -38,6 +53,7 @@ interface AppContextType {
   // Actions
   selectJobForDetail: (jobId: string) => void;
   openProposalStudio: (proposalId: string) => void;
+  generateProposalAction: (jobId: string, persona: PersonaType) => Promise<void>;
   submitProposalAction: (proposalId: string, editedContent?: string) => Promise<void>;
   rejectProposalAction: (proposalId: string, feedback: string) => Promise<void>;
   bookInterviewSlotAction: (threadId: string, slot: string) => Promise<void>;
@@ -57,17 +73,17 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentView, setCurrentView] = useState<AppView>('inbox');
-  const [selectedJobId, setSelectedJobId] = useState<string | null>('job-ai-101');
-  const [selectedProposalId, setSelectedProposalId] = useState<string | null>('prop-ai-101');
-  const [selectedThreadId, setSelectedThreadId] = useState<string | null>('thread-01');
-  const [selectedRunId, setSelectedRunId] = useState<string | null>('run-9842');
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [selectedProposalId, setSelectedProposalId] = useState<string | null>(null);
+  const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
+  const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
 
-  const [jobs, setJobs] = useState<Job[]>(INITIAL_JOBS);
-  const [proposals, setProposals] = useState<Proposal[]>(INITIAL_PROPOSALS);
-  const [messages, setMessages] = useState<MessageThread[]>(INITIAL_MESSAGES);
-  const [runs, setRuns] = useState<AgentRun[]>(INITIAL_RUNS);
-  const [rules, setRules] = useState<MemoryRule[]>(INITIAL_RULES);
-  const [analytics, setAnalytics] = useState<AnalyticsSummary>(INITIAL_ANALYTICS);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [proposals, setProposals] = useState<Proposal[]>([]);
+  const [messages, setMessages] = useState<MessageThread[]>([]);
+  const [runs, setRuns] = useState<AgentRun[]>([]);
+  const [rules, setRules] = useState<MemoryRule[]>([]);
+  const [analytics, setAnalytics] = useState<AnalyticsSummary>(EMPTY_ANALYTICS);
   const [settings, setSettings] = useState<UserSettings>({
     persona: 'ai_engineer',
     autonomy_level: 'draft_and_ask',
@@ -84,8 +100,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Sync initial data from backend if available
   useEffect(() => {
     async function loadData() {
-      try {
-        const [j, p, m, r, rl, s, a] = await Promise.all([
+      const results = await Promise.allSettled([
           api.getJobs(),
           api.getProposals(),
           api.getMessages(),
@@ -94,57 +109,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           api.getSettings(),
           api.getAnalytics(),
         ]);
-        if (Array.isArray(j) && j.length > 0) {
+      const failures: string[] = [];
+      const [j, p, m, r, rl, s, a] = results;
+      if (j.status === 'fulfilled') {
+        const jobsResponse = j.value;
           // Normalize jobs to ensure all fields are safe
-          const normalized = j.map((item: any) => ({
+          const normalized = jobsResponse.map((item: any) => ({
             ...item,
-            skills: item.skills || item.required_skills || ["Python"],
+            skills: item.skills || item.required_skills || [],
             red_flags: item.red_flags || item.warning_signals || [],
-            deliverables: item.deliverables || ["Architecture specification", "Implementation and testing"],
+            deliverables: item.deliverables || [],
             requirement_matches: item.requirement_matches || [],
-            fit_score: typeof item.fit_score === 'number' && item.fit_score <= 1 ? Math.round(item.fit_score * 100) : (item.fit_score || 85),
+            fit_score: typeof item.fit_score === 'number' && item.fit_score <= 1 ? Math.round(item.fit_score * 100) : (item.fit_score ?? 0),
             risk_level: item.risk_level || (item.is_scam ? 'scam' : 'safe'),
             scam_score: item.scam_score ?? (item.risk_score || 0.1),
-            client: typeof item.client === 'string' ? item.client : (item.client_id ? `Client ${item.client_id}` : "Verified Client"),
+            client: typeof item.client === 'string' ? item.client : (item.client_id ? `Client ${item.client_id}` : "Unknown client"),
           }));
           setJobs(normalized);
-        }
-        if (Array.isArray(p) && p.length > 0) setProposals(p);
-        if (Array.isArray(m) && m.length > 0) setMessages(m);
-        if (Array.isArray(r) && r.length > 0) setRuns(r);
-        if (Array.isArray(rl) && rl.length > 0) setRules(rl);
-        if (s && typeof s === 'object') setSettings(prev => ({ ...prev, ...s }));
-        if (a && typeof a === 'object') {
-          const rawA = a as any;
-          setAnalytics(prev => ({
-            ...prev,
-            ...rawA,
-            connects_roi: typeof rawA.connects_roi === 'number' 
-              ? rawA.connects_roi 
-              : (typeof rawA.connects_roi === 'object' && rawA.connects_roi?.revenue_per_connect_usd 
-                  ? rawA.connects_roi.revenue_per_connect_usd 
-                  : prev.connects_roi),
-            connects_spent: typeof rawA.connects_spent === 'number' 
-              ? rawA.connects_spent 
-              : (rawA.connects_roi?.total_connects_spent ?? prev.connects_spent),
-            proposals_sent: typeof rawA.proposals_sent === 'number' 
-              ? rawA.proposals_sent 
-              : (rawA.connects_roi?.proposals_submitted ?? prev.proposals_sent),
-            hired_count: typeof rawA.hired_count === 'number' 
-              ? rawA.hired_count 
-              : (rawA.connects_roi?.contracts_won ?? prev.hired_count),
-            reply_rate: typeof rawA.reply_rate === 'number' ? rawA.reply_rate : prev.reply_rate,
-            hire_rate: typeof rawA.hire_rate === 'number' ? rawA.hire_rate : prev.hire_rate,
-            total_revenue_usd: typeof rawA.total_revenue_usd === 'number' ? rawA.total_revenue_usd : prev.total_revenue_usd,
-            avg_latency_seconds: typeof rawA.avg_latency_seconds === 'number' ? rawA.avg_latency_seconds : prev.avg_latency_seconds,
-            avg_cost_per_bid_usd: typeof rawA.avg_cost_per_bid_usd === 'number' ? rawA.avg_cost_per_bid_usd : prev.avg_cost_per_bid_usd,
-            outcomes_breakdown: rawA.outcomes_breakdown && typeof rawA.outcomes_breakdown === 'object' 
-              ? rawA.outcomes_breakdown 
-              : prev.outcomes_breakdown,
-          }));
-        }
-      } catch (err) {
-        console.info('Running in local standalone state with mock corpus.');
+      }
+      else failures.push('jobs');
+      if (p.status === 'fulfilled') setProposals(p.value);
+      else failures.push('proposals');
+      if (m.status === 'fulfilled') setMessages(m.value);
+      else failures.push('messages');
+      if (r.status === 'fulfilled') setRuns(r.value);
+      else failures.push('runs');
+      if (rl.status === 'fulfilled') setRules(rl.value);
+      else failures.push('memory rules');
+      if (s.status === 'fulfilled') setSettings(prev => ({ ...prev, ...s.value }));
+      else failures.push('settings');
+      if (a.status === 'fulfilled') setAnalytics({ ...EMPTY_ANALYTICS, ...a.value });
+      else failures.push('analytics');
+      if (failures.length) {
+        setNotification({
+          type: 'warning',
+          message: `Live API data could not be loaded for: ${failures.join(', ')}.`,
+        });
       }
     }
     loadData();
@@ -160,166 +160,114 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCurrentView('proposal_studio');
   };
 
-  const submitProposalAction = async (proposalId: string, editedContent?: string) => {
-    const cost = 16;
-    if (settings.connects_balance < cost) {
-      setNotification({ type: 'error', message: 'Insufficient Connects balance to submit proposal.' });
-      return;
-    }
-
-    setProposals(prev => prev.map(p => {
-      if (p.id === proposalId) {
-        return {
-          ...p,
-          status: 'submitted',
-          draft_content: editedContent || p.draft_content,
-          updated_at: 'Just now',
-        };
-      }
-      return p;
-    }));
-
-    setSettings(prev => ({
-      ...prev,
-      connects_balance: prev.connects_balance - cost,
-    }));
-
-    setAnalytics(prev => ({
-      ...prev,
-      proposals_sent: prev.proposals_sent + 1,
-      connects_spent: prev.connects_spent + cost,
-    }));
-
-    setNotification({
-      type: 'success',
-      message: `Proposal approved and submitted! Deducted ${cost} Connects (Balance: ${settings.connects_balance - cost}).`,
-    });
-
+  const generateProposalAction = async (jobId: string, persona: PersonaType) => {
     try {
-      await api.submitProposal(proposalId, editedContent);
-    } catch (e) {
-      // Handled locally
+      const generated = await api.generateProposal(jobId, persona);
+      setProposals(await api.getProposals());
+      if (generated.status === 'drafted') {
+        setSelectedProposalId(generated.id);
+        setCurrentView('proposal_studio');
+        setNotification({ type: 'success', message: 'Proposal draft generated and saved for your review.' });
+      } else {
+        setNotification({ type: 'warning', message: 'The agent did not recommend bidding on this job.' });
+      }
+    } catch (error) {
+      setNotification({ type: 'error', message: `Proposal generation failed: ${String(error)}` });
+    }
+  };
+
+  const submitProposalAction = async (proposalId: string, editedContent?: string) => {
+    try {
+      const current = proposals.find(proposal => proposal.id === proposalId);
+      const edit = editedContent !== undefined && editedContent !== current?.draft_content
+        ? editedContent
+        : undefined;
+      const result = await api.submitProposal(proposalId, edit);
+      const [updatedProposals, updatedSettings, updatedAnalytics] = await Promise.all([
+        api.getProposals(),
+        api.getSettings(),
+        api.getAnalytics(),
+      ]);
+      setProposals(updatedProposals);
+      setSettings(prev => ({ ...prev, ...updatedSettings }));
+      setAnalytics({ ...EMPTY_ANALYTICS, ...updatedAnalytics });
+      setNotification({
+        type: result.status === 'awaiting_approval' ? 'warning' : 'success',
+        message: result.status === 'awaiting_approval'
+          ? 'The edited draft needs a new review before submission.'
+          : 'Proposal submission completed by the marketplace simulator.',
+      });
+    } catch (error) {
+      setNotification({ type: 'error', message: `Proposal submission failed: ${String(error)}` });
     }
   };
 
   const rejectProposalAction = async (proposalId: string, feedback: string) => {
-    const newRule: MemoryRule = {
-      id: `rule-mem-${Date.now()}`,
-      source_proposal_id: proposalId,
-      rule_text: feedback,
-      confidence: 0.95,
-      created_at: 'Just now',
-      category: 'tone',
-    };
-
-    setRules(prev => [newRule, ...prev]);
-
-    setProposals(prev => prev.map(p => {
-      if (p.id === proposalId) {
-        return { ...p, status: 'lost', feedback };
-      }
-      return p;
-    }));
-
-    setNotification({
-      type: 'info',
-      message: `Proposal rejected. Feedback distilled and promoted to Long-Term Memory Store: "${feedback}".`,
-    });
-
     try {
       await api.rejectProposal(proposalId, feedback);
-    } catch (e) {
-      // Handled locally
+      const [updatedProposals, updatedRules] = await Promise.all([
+        api.getProposals(),
+        api.getMemoryRules(),
+      ]);
+      setProposals(updatedProposals);
+      setRules(updatedRules);
+      setNotification({ type: 'info', message: 'Proposal rejected. Feedback was saved if it matched a promotion rule.' });
+    } catch (error) {
+      setNotification({ type: 'error', message: `Proposal rejection failed: ${String(error)}` });
     }
   };
 
   const bookInterviewSlotAction = async (threadId: string, slot: string) => {
-    setMessages(prev => prev.map(t => {
-      if (t.id === threadId) {
-        return {
-          ...t,
-          booked_slot: slot,
-          messages: [
-            ...t.messages,
-            {
-              id: `msg-${Date.now()}`,
-              sender: 'agent',
-              text: `Interview hold confirmed via Workspace MCP for: ${slot}. Calendar invitation dispatched.`,
-              timestamp: 'Just now',
-            },
-          ],
-        };
-      }
-      return t;
-    }));
-
-    setNotification({
-      type: 'success',
-      message: `Calendar hold confirmed for ${slot} via Workspace MCP.`,
-    });
-
     try {
-      await api.bookInterviewSlot(threadId, slot);
-    } catch (e) {
-      // Handled locally
+      const hold = await api.bookInterviewSlot(threadId, slot);
+      setMessages(previous => previous.map(thread =>
+        thread.id === threadId ? { ...thread, booked_slot: slot } : thread
+      ));
+      setNotification({ type: 'success', message: `Calendar hold ${hold.hold_id} created for ${slot}.` });
+    } catch (error) {
+      setNotification({ type: 'error', message: `Calendar hold failed: ${String(error)}` });
     }
   };
 
   const sendClientMessageAction = async (threadId: string, text: string) => {
-    setMessages(prev => prev.map(t => {
-      if (t.id === threadId) {
-        return {
-          ...t,
-          messages: [
-            ...t.messages,
-            {
-              id: `msg-${Date.now()}`,
-              sender: 'user',
-              text,
-              timestamp: 'Just now',
-            },
-          ],
-        };
-      }
-      return t;
-    }));
-
-    setNotification({ type: 'success', message: 'Message dispatched to client.' });
-
     try {
       await api.sendMessage(threadId, text);
-    } catch (e) {
-      // Handled locally
+      setMessages(await api.getMessages());
+      setNotification({ type: 'success', message: 'Message recorded by the marketplace simulator.' });
+    } catch (error) {
+      setNotification({ type: 'error', message: `Message sending failed: ${String(error)}` });
     }
   };
 
   const deleteMemoryRuleAction = async (ruleId: string) => {
-    setRules(prev => prev.filter(r => r.id !== ruleId));
-    setNotification({ type: 'info', message: 'Learned rule successfully deleted from Memory Store.' });
-
     try {
       await api.deleteMemoryRule(ruleId);
-    } catch (e) {
-      // Handled locally
+      setRules(await api.getMemoryRules());
+      setNotification({ type: 'info', message: 'Memory rule deleted.' });
+    } catch (error) {
+      setNotification({ type: 'error', message: `Memory rule deletion failed: ${String(error)}` });
     }
   };
 
   const updateSettingsAction = async (newSettings: Partial<UserSettings>) => {
-    setSettings(prev => ({ ...prev, ...newSettings }));
-    setNotification({ type: 'success', message: 'Settings saved successfully.' });
-
     try {
-      await api.updateSettings(newSettings);
-    } catch (e) {
-      // Handled locally
+      const updatedSettings = await api.updateSettings(newSettings);
+      setSettings(prev => ({ ...prev, ...updatedSettings }));
+      setNotification({ type: 'success', message: 'Settings saved successfully.' });
+    } catch (error) {
+      setNotification({ type: 'error', message: `Settings update failed: ${String(error)}` });
     }
   };
 
   const triggerScoutAction = async () => {
-    setNotification({ type: 'info', message: 'Scout agent scanning Upwork marketplace...' });
-    setTimeout(() => {
-      setNotification({ type: 'success', message: 'Scout complete: 3 new matching jobs indexed.' });
-    }, 1200);
+    setNotification({ type: 'info', message: 'Scout agent scanning the GigSim marketplace...' });
+    try {
+      const result = await api.triggerScout();
+      setJobs(await api.getJobs());
+      setNotification({ type: 'success', message: `Scout completed: ${result.scanned_jobs} simulator jobs scanned.` });
+    } catch (error) {
+      setNotification({ type: 'error', message: `Scout failed: ${String(error)}` });
+    }
   };
 
   const toggleDegradedMode = () => {
@@ -328,12 +276,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (newState) {
       setNotification({
         type: 'warning',
-        message: 'Degraded Mode Activated: Upwork API throttled/down. Seamlessly switched to local GigSim simulator fallback.',
+        message: 'Local degraded-mode display flag changed; no marketplace connection was switched.',
       });
     } else {
       setNotification({
         type: 'success',
-        message: 'Live Mode Restored: Connected directly to Upwork Marketplace adapter.',
+        message: 'Local degraded-mode display flag cleared; this does not change marketplace connectivity.',
       });
     }
   };
@@ -365,6 +313,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         analytics,
         selectJobForDetail,
         openProposalStudio,
+        generateProposalAction,
         submitProposalAction,
         rejectProposalAction,
         bookInterviewSlotAction,

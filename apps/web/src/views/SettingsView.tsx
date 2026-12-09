@@ -234,7 +234,9 @@ export const SettingsView: React.FC = () => {
 
                   <div className="flex items-center justify-between text-[10px] text-slate-400 border-t border-slate-800/60 pt-2">
                     <span>Source: {rule.source_proposal_id}</span>
-                    <span className="text-emerald-400 font-semibold">Confidence: {(rule.confidence * 100).toFixed(0)}%</span>
+                    <span className="text-slate-400 font-semibold">
+                      {rule.confidence === null ? 'Confidence: not calibrated' : `Confidence: ${(rule.confidence * 100).toFixed(0)}%`}
+                    </span>
                   </div>
                 </div>
               ))

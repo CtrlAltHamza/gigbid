@@ -1,16 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { api } from '../lib/api';
+import { CalendarProviderStatus } from '../types';
 import { 
   MessageSquare, 
   Send, 
   Calendar, 
   CheckCircle, 
-  Clock, 
-  User, 
   Sparkles, 
-  AlertTriangle, 
-  ShieldAlert,
-  ArrowRight
+  ShieldAlert
 } from 'lucide-react';
 import { MessageThread } from '../types';
 
@@ -19,6 +17,33 @@ export const MessagesView: React.FC = () => {
 
   const activeThread = messages.find(m => m.id === selectedThreadId) || messages[0];
   const [replyText, setReplyText] = useState<string>(activeThread?.suggested_reply || '');
+  const [calendarStatus, setCalendarStatus] = useState<CalendarProviderStatus | null>(null);
+
+  useEffect(() => {
+    api.getCalendarStatus()
+      .then(setCalendarStatus)
+      .catch(error => setCalendarStatus({
+        provider: 'unknown',
+        authorized: false,
+        message: `Calendar status could not be loaded: ${String(error)}`,
+      }));
+  }, []);
+
+  if (!activeThread) {
+    return (
+      <div className="max-w-3xl mx-auto rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center">
+        <h1 className="text-xl font-bold text-white">No message threads</h1>
+        <p className="mt-2 text-sm text-slate-400">
+          Client conversations from the GigSim marketplace will appear here.
+        </p>
+        {calendarStatus && (
+          <p className={`mt-4 text-xs ${calendarStatus.authorized ? 'text-slate-400' : 'text-amber-300'}`}>
+            {calendarStatus.message}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   const handleSelectThread = (thread: MessageThread) => {
     setSelectedThreadId(thread.id);
@@ -71,10 +96,19 @@ export const MessagesView: React.FC = () => {
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
       <div>
-        <h1 className="text-2xl font-black text-white tracking-tight">Client Messaging & Workspace MCP</h1>
+        <h1 className="text-2xl font-black text-white tracking-tight">Client Messaging & Calendar</h1>
         <p className="text-sm text-slate-400">
-          Inbound client communications with automated intent extraction, calendar slot hold booking, and liaison suggested replies.
+          Messages use GigSim. Calendar availability and tentative holds use the configured provider.
         </p>
+        {calendarStatus && (
+          <div className={`mt-3 rounded-lg border px-3 py-2 text-xs ${
+            calendarStatus.authorized
+              ? 'border-slate-800 bg-slate-900 text-slate-300'
+              : 'border-amber-800 bg-amber-950/30 text-amber-200'
+          }`}>
+            Calendar: {calendarStatus.provider} — {calendarStatus.message}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl min-h-[620px]">
@@ -164,18 +198,24 @@ export const MessagesView: React.FC = () => {
             })}
 
             {/* Workspace MCP Calendar Slot Booking Widget */}
-            {activeThread.available_slots && activeThread.available_slots.length > 0 && (
+            {activeThread.intent === 'interview_invite' && activeThread.available_slots && activeThread.available_slots.length > 0 && (
               <div className="my-4 p-4 rounded-xl bg-slate-950/80 border border-indigo-500/40 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2 text-xs font-bold text-indigo-300">
                     <Calendar className="w-4 h-4 text-indigo-400" />
-                    <span>Workspace MCP: Calendar Hold Availability</span>
+                    <span>
+                      {calendarStatus?.provider === 'google'
+                        ? 'Google Calendar availability'
+                        : calendarStatus?.provider === 'simulator'
+                          ? 'Workspace MCP simulator availability'
+                          : 'Calendar availability'}
+                    </span>
                   </div>
                   <span className="text-[10px] text-slate-400 font-mono">mcp/workspace/hold_calendar_slot</span>
                 </div>
 
                 <p className="text-xs text-slate-300">
-                  Client requested an intro call. Select an open calendar slot to place a tentative hold and offer it:
+                  Select a slot to place a tentative hold. No invitation is sent to the client:
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -198,7 +238,13 @@ export const MessagesView: React.FC = () => {
                         </div>
                         <div className="text-[11px] leading-tight">{slot}</div>
                         {isBooked ? (
-                          <span className="text-[10px] text-emerald-400 mt-1 block">Hold Confirmed</span>
+                          <span className="text-[10px] text-emerald-400 mt-1 block">
+                            {calendarStatus?.provider === 'google'
+                              ? 'Google Calendar hold set'
+                              : calendarStatus?.provider === 'simulator'
+                                ? 'Simulator hold set'
+                                : 'Calendar hold set'}
+                          </span>
                         ) : (
                           <span className="text-[10px] text-indigo-400 mt-1 block hover:underline">Click to Hold</span>
                         )}

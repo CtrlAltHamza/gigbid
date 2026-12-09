@@ -1,30 +1,33 @@
 import os
-import base64
 import hashlib
+import base64
+import os
 from typing import Any
+from cryptography.fernet import Fernet, InvalidToken
 
-SECRET_KEY = os.environ.get("APP_SECRET_KEY", "gigbid-production-secure-key-2026")
+
+def _cipher() -> Fernet:
+    secret = os.environ.get("APP_SECRET_KEY")
+    if not secret:
+        raise RuntimeError("APP_SECRET_KEY must be configured before storing marketplace tokens.")
+    key = base64.urlsafe_b64encode(hashlib.sha256(secret.encode("utf-8")).digest())
+    return Fernet(key)
+
 
 def encrypt_token(plain_token: str) -> str:
-    """Symmetric XOR-based token obfuscation/encryption using secret key."""
+    """Encrypt a marketplace token using authenticated Fernet encryption."""
     if not plain_token:
         return ""
-    key_bytes = hashlib.sha256(SECRET_KEY.encode()).digest()
-    token_bytes = plain_token.encode()
-    encrypted = bytes([b ^ key_bytes[i % len(key_bytes)] for i, b in enumerate(token_bytes)])
-    return base64.b64encode(encrypted).decode()
+    return _cipher().encrypt(plain_token.encode("utf-8")).decode("ascii")
 
 def decrypt_token(encrypted_token: str) -> str:
-    """Decrypts token stored in user vault."""
+    """Decrypt a marketplace token, rejecting tampered or incorrectly keyed values."""
     if not encrypted_token:
         return ""
     try:
-        key_bytes = hashlib.sha256(SECRET_KEY.encode()).digest()
-        cipher_bytes = base64.b64decode(encrypted_token.encode())
-        decrypted = bytes([b ^ key_bytes[i % len(key_bytes)] for i, b in enumerate(cipher_bytes)])
-        return decrypted.decode()
-    except Exception:
-        return ""
+        return _cipher().decrypt(encrypted_token.encode("ascii")).decode("utf-8")
+    except InvalidToken as exc:
+        raise ValueError("Stored marketplace token failed authentication.") from exc
 
 class UserStore:
     def __init__(self):
@@ -37,8 +40,11 @@ class UserStore:
                 "min_project_budget_usd": 400.0,
                 "weekly_connects_budget": 80,
                 "connected_marketplace": "gigsim",
-                "autonomy_level": "semi-autonomous",
-                "encrypted_token": encrypt_token("seed-reviewer-token")
+                "autonomy_level": "draft_and_ask",
+                "hourly_rate_floor": 75.0,
+                "max_daily_connects": 40,
+                "min_client_rating": 4.5,
+                "auto_submit_confidence_threshold": 0.95,
             }
         }
 

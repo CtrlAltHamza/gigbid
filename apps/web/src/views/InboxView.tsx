@@ -15,7 +15,7 @@ import {
 import { Job, RiskLevel } from '../types';
 
 export const InboxView: React.FC = () => {
-  const { jobs, selectJobForDetail, openProposalStudio, proposals } = useApp();
+  const { jobs, selectJobForDetail, openProposalStudio, generateProposalAction, proposals, settings } = useApp();
   const [filterRisk, setFilterRisk] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [minFitScore, setMinFitScore] = useState<number>(0);
@@ -72,7 +72,7 @@ export const InboxView: React.FC = () => {
       return (
         <span className="bg-rose-950 text-rose-400 border border-rose-800 px-2.5 py-1 rounded-md text-xs font-semibold flex items-center space-x-1">
           <XCircle className="w-3.5 h-3.5" />
-          <span>BLOCKED — Off-Platform Fraud</span>
+          <span>BLOCKED — Risk Rule</span>
         </span>
       );
     }
@@ -92,9 +92,16 @@ export const InboxView: React.FC = () => {
         </span>
       );
     }
+    if (job.status === 'dismissed') {
+      return (
+        <span className="bg-slate-800 text-slate-400 px-2.5 py-1 rounded-md text-xs">
+          Dismissed
+        </span>
+      );
+    }
     return (
       <span className="bg-slate-800 text-slate-400 px-2.5 py-1 rounded-md text-xs">
-        Dismissed
+        No proposal draft yet
       </span>
     );
   };
@@ -106,7 +113,7 @@ export const InboxView: React.FC = () => {
         <div>
           <h1 className="text-2xl font-black text-white tracking-tight">Marketplace Job Inbox</h1>
           <p className="text-sm text-slate-400">
-            Real-time feed filtered and prioritized by Multi-Agent Fit Matcher & Risk Assessor.
+            GigSim listings ranked by deterministic skill overlap and risk rules. Fit is a simple overlap score, not a learned relevance model.
           </p>
         </div>
 
@@ -248,7 +255,7 @@ export const InboxView: React.FC = () => {
                     {/* Fit Score & Budget */}
                     <div className="text-right space-y-1">
                       <div className="flex items-center justify-end space-x-2">
-                        <span className="text-xs text-slate-400">Match Fit:</span>
+                        <span className="text-xs text-slate-400">Skill overlap:</span>
                         <span className={`text-base font-extrabold ${job.fit_score >= 85 ? 'text-emerald-400' : job.fit_score >= 60 ? 'text-amber-400' : 'text-slate-400'}`}>
                           {job.fit_score}%
                         </span>
@@ -291,7 +298,7 @@ export const InboxView: React.FC = () => {
                         </button>
                       ) : (
                         <button
-                          onClick={() => selectJobForDetail(job.id)}
+                          onClick={() => void generateProposalAction(job.id, settings.persona)}
                           className="bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white text-xs px-3 py-2 rounded-xl font-medium border border-indigo-500/30 transition flex items-center space-x-1"
                         >
                           <span>Generate Draft</span>

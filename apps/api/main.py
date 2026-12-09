@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from apps.api.routers.auth import router as auth_router
@@ -10,10 +11,32 @@ from apps.api.routers.runs import router as runs_router
 from apps.api.routers.analytics import router as analytics_router
 from apps.api.routers.settings import router as settings_router
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    checkpoint_url = os.environ.get("CHECKPOINT_DATABASE_URL")
+    if not checkpoint_url:
+        if os.environ.get("GIGBID_ENV") == "production":
+            raise RuntimeError("CHECKPOINT_DATABASE_URL is required in production.")
+        yield
+        return
+
+    if not os.environ.get("APP_SECRET_KEY"):
+        raise RuntimeError("APP_SECRET_KEY is required when production services are enabled.")
+
+    from langgraph.checkpoint.postgres import PostgresSaver
+    from apps.api.streaming import configure_checkpointer
+
+    with PostgresSaver.from_conn_string(checkpoint_url) as checkpointer:
+        checkpointer.setup()
+        configure_checkpointer(checkpointer)
+        yield
+
+
 app = FastAPI(
     title="GigBid Copilot API",
     version="1.0.0",
-    description="Full-stack FastAPI backend for GigBid Multi-Agent Freelancer Copilot (AI-4016)"
+    description="Full-stack FastAPI backend for GigBid Multi-Agent Freelancer Copilot (AI-4016)",
+    lifespan=lifespan,
 )
 
 app.add_middleware(

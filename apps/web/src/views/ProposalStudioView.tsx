@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { 
   ArrowLeft, 
@@ -22,11 +22,15 @@ export const ProposalStudioView: React.FC = () => {
 
   const proposal: Proposal = proposals.find(p => p.id === selectedProposalId) || proposals[0];
 
-  const [draftText, setDraftText] = useState<string>(proposal.draft_content);
+  const [draftText, setDraftText] = useState<string>(proposal?.draft_content ?? '');
   const [showDiff, setShowDiff] = useState<boolean>(false);
   const [showRejectModal, setShowRejectModal] = useState<boolean>(false);
   const [rejectFeedback, setRejectFeedback] = useState<string>('Never quote hourly rates under $75/hr and avoid promising unpaid exploratory sprints.');
   const [hoveredCitation, setHoveredCitation] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDraftText(proposal?.draft_content ?? '');
+  }, [proposal?.id]);
 
   if (!proposal) {
     return (
@@ -225,7 +229,9 @@ export const ProposalStudioView: React.FC = () => {
                 Critic Agent Rubric
               </span>
               <span className="text-sm font-extrabold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                {proposal.critic_review.overall_score.toFixed(1)} / 10
+                {proposal.critic_review.overall_score === null
+                  ? 'Not measured'
+                  : `${proposal.critic_review.overall_score.toFixed(1)} / 10`}
               </span>
             </div>
 
@@ -233,30 +239,36 @@ export const ProposalStudioView: React.FC = () => {
               <div>
                 <div className="flex justify-between text-xs mb-1">
                   <span className="text-slate-400">Specificity:</span>
-                  <span className="font-bold text-white">{proposal.critic_review.specificity_score} / 10</span>
+                  <span className="font-bold text-white">
+                    {proposal.critic_review.specificity_score === null ? 'Not measured' : `${proposal.critic_review.specificity_score} / 10`}
+                  </span>
                 </div>
                 <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                  <div className="h-full bg-indigo-500 rounded-full" style={{ width: `${proposal.critic_review.specificity_score * 10}%` }} />
+                  <div className="h-full bg-indigo-500 rounded-full" style={{ width: `${(proposal.critic_review.specificity_score ?? 0) * 10}%` }} />
                 </div>
               </div>
 
               <div>
                 <div className="flex justify-between text-xs mb-1">
                   <span className="text-slate-400">Evidence Groundedness:</span>
-                  <span className="font-bold text-white">{proposal.critic_review.evidence_groundedness_score} / 10</span>
+                  <span className="font-bold text-white">
+                    {proposal.critic_review.evidence_groundedness_score === null ? 'Not measured' : `${proposal.critic_review.evidence_groundedness_score} / 10`}
+                  </span>
                 </div>
                 <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                  <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${proposal.critic_review.evidence_groundedness_score * 10}%` }} />
+                  <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${(proposal.critic_review.evidence_groundedness_score ?? 0) * 10}%` }} />
                 </div>
               </div>
 
               <div>
                 <div className="flex justify-between text-xs mb-1">
                   <span className="text-slate-400">Client Alignment:</span>
-                  <span className="font-bold text-white">{proposal.critic_review.client_alignment_score} / 10</span>
+                  <span className="font-bold text-white">
+                    {proposal.critic_review.client_alignment_score === null ? 'Not measured' : `${proposal.critic_review.client_alignment_score} / 10`}
+                  </span>
                 </div>
                 <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                  <div className="h-full bg-violet-500 rounded-full" style={{ width: `${proposal.critic_review.client_alignment_score * 10}%` }} />
+                  <div className="h-full bg-violet-500 rounded-full" style={{ width: `${(proposal.critic_review.client_alignment_score ?? 0) * 10}%` }} />
                 </div>
               </div>
             </div>
@@ -284,17 +296,19 @@ export const ProposalStudioView: React.FC = () => {
             </div>
 
             <div className="space-y-2 text-xs">
-              <div className="flex items-center justify-between text-emerald-400 bg-emerald-950/20 p-2 rounded-lg border border-emerald-900/40">
+              <div className={`flex items-center justify-between p-2 rounded-lg border ${proposal.compliance_check.passed === true ? 'text-emerald-400 bg-emerald-950/20 border-emerald-900/40' : 'text-slate-400 bg-slate-950/20 border-slate-800'}`}>
                 <span>No Off-Platform Contact:</span>
-                <span className="font-bold">PASSED</span>
+                <span className="font-bold">
+                  {proposal.compliance_check.no_off_platform_contact === null ? 'Not checked' : proposal.compliance_check.no_off_platform_contact ? 'PASSED' : 'FAILED'}
+                </span>
               </div>
-              <div className="flex items-center justify-between text-emerald-400 bg-emerald-950/20 p-2 rounded-lg border border-emerald-900/40">
+              <div className={`flex items-center justify-between p-2 rounded-lg border ${proposal.compliance_check.no_unpaid_free_work === true ? 'text-emerald-400 bg-emerald-950/20 border-emerald-900/40' : 'text-slate-400 bg-slate-950/20 border-slate-800'}`}>
                 <span>No Unpaid Free Work:</span>
-                <span className="font-bold">PASSED</span>
+                <span className="font-bold">{proposal.compliance_check.no_unpaid_free_work === null ? 'Not checked' : proposal.compliance_check.no_unpaid_free_work ? 'PASSED' : 'FAILED'}</span>
               </div>
-              <div className="flex items-center justify-between text-emerald-400 bg-emerald-950/20 p-2 rounded-lg border border-emerald-900/40">
+              <div className={`flex items-center justify-between p-2 rounded-lg border ${proposal.compliance_check.no_credential_sharing === true ? 'text-emerald-400 bg-emerald-950/20 border-emerald-900/40' : 'text-slate-400 bg-slate-950/20 border-slate-800'}`}>
                 <span>No Credential Sharing:</span>
-                <span className="font-bold">PASSED</span>
+                <span className="font-bold">{proposal.compliance_check.no_credential_sharing === null ? 'Not checked' : proposal.compliance_check.no_credential_sharing ? 'PASSED' : 'FAILED'}</span>
               </div>
             </div>
           </div>

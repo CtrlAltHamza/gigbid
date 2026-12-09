@@ -1,7 +1,21 @@
 import pytest
+import json
 from rag.ingest.loaders import load_persona_corpus, reindex_incremental
 from rag.retriever import GigBidRetriever
 from rag.verify import split_into_claims, check_claim_support, verify_claims
+import rag.verify as verify_module
+from rag.verify import ClaimAssessment, ClaimAssessmentBatch
+
+
+def test_claim_assessment_rejects_noncanonical_status():
+    with pytest.raises(ValueError):
+        ClaimAssessment(
+            claim="I built a dashboard.",
+            status="entailed",
+            confidence=1.0,
+            rationale="The supplied evidence entails the claim.",
+        )
+
 
 def test_ingestion_corpus_load():
     chunks = load_persona_corpus("ai_engineer")
@@ -37,8 +51,68 @@ def test_claim_verification_filtering():
     assert result["total_claims"] == 2
     assert result["unsupported_count"] >= 1
     assert result["unsupported_rate_before"] > 0.0
-    assert result["unsupported_rate_after"] == 0.0
+    assert result["unsupported_rate_after"] is None
+    assert result["can_submit"] is False
     assert "Olympic gold medal" not in result["verified_draft"]
+
+
+def test_gemini_verification_uses_reviewed_threshold_without_cloud_call(
+    tmp_path,
+    monkeypatch,
+):
+    calibration_file = tmp_path / "calibration.json"
+    calibration_file.write_text(
+        json.dumps({
+            "status": "calibrated_threshold",
+            "acceptance_threshold": 0.9,
+        }),
+        encoding="utf-8",
+    )
+    claim = "I built a customer churn model."
+    assessment = ClaimAssessmentBatch(claims=[
+        ClaimAssessment(
+            claim=claim,
+            status="supported",
+            confidence=0.8,
+            supporting_evidence_id="evidence-1",
+            rationale="The supplied evidence supports this claim.",
+        ),
+    ])
+    monkeypatch.setenv("GEMINI_VERIFIER_CALIBRATION_FILE", str(calibration_file))
+    monkeypatch.setattr(verify_module, "gemini_enabled", lambda: True)
+    monkeypatch.setattr(
+        verify_module,
+        "generate_json",
+        lambda *args, **kwargs: assessment,
+    )
+
+    result = verify_claims(
+        claim,
+        [{"evidence_id": "evidence-1", "text": "Customer churn model project."}],
+    )
+
+    assert result["verification_method"] == "gemini_llm_entailment"
+    assert result["acceptance_threshold"] == 0.9
+    assert result["threshold_source"] == "reviewed_dataset_threshold"
+    assert result["claims"][0]["status"] == "partly_supported"
+    assert result["verified_draft"] == ""
+
+
+def test_calibration_threshold_rejects_invalid_report(monkeypatch, tmp_path):
+    calibration_file = tmp_path / "calibration.json"
+    calibration_file.write_text(
+        json.dumps({
+            "status": "calibrated_threshold",
+            "acceptance_threshold": 1.1,
+        }),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("GEMINI_VERIFIER_CALIBRATION_FILE", str(calibration_file))
+    monkeypatch.setattr(verify_module, "gemini_enabled", lambda: True)
+
+    with pytest.raises(ValueError, match="between 0 and 1"):
+        verify_claims("I built a customer churn model.", [])
+
 
 def test_incremental_reindexing():
     new_item = {

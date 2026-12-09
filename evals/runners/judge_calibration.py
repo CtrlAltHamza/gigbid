@@ -1,107 +1,282 @@
-"""
-Judge Calibration & Cohen's Kappa Evaluation (AI-4016 Requirement B4).
-Labels 30 proposal items manually (human ground truth) and compares against
-the automated LLM evaluation judge on a 5-point grounding rubric.
-Computes Cohen's Kappa to verify inter-rater reliability.
-"""
+"""Calibrate a Gemini claim-acceptance threshold from reviewed, saved judgments."""
 
+import datetime
 import json
 import os
-import math
+from typing import Any
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 RESULTS_DIR = os.path.join(BASE_DIR, "evals", "results")
+INPUT_PATH = os.path.join(
+    BASE_DIR,
+    "evals",
+    "private",
+    "gemini_calibration_observations.jsonl",
+)
 os.makedirs(RESULTS_DIR, exist_ok=True)
 
+MIN_EXAMPLES = 30
+MIN_PER_CLASS = 5
+FOLDS = 5
+TARGET_PRECISION = 0.95
+
+
 def compute_cohens_kappa(human_labels: list[int], judge_labels: list[int]) -> float:
-    """Computes unweighted Cohen's Kappa between human and judge ratings."""
-    assert len(human_labels) == len(judge_labels)
-    n = len(human_labels)
-    categories = sorted(list(set(human_labels + judge_labels)))
-    cat_to_idx = {c: i for i, c in enumerate(categories)}
-    num_cats = len(categories)
+    """Compute unweighted Cohen's kappa for equal, non-empty ordinal label sequences."""
+    if not human_labels or len(human_labels) != len(judge_labels):
+        raise ValueError("Cohen's kappa requires equally sized, non-empty label sequences.")
+    categories = sorted(set(human_labels + judge_labels))
+    category_indexes = {label: index for index, label in enumerate(categories)}
+    matrix = [[0] * len(categories) for _ in categories]
+    for human, judge in zip(human_labels, judge_labels):
+        matrix[category_indexes[human]][category_indexes[judge]] += 1
 
-    # Build confusion matrix
-    matrix = [[0] * num_cats for _ in range(num_cats)]
-    for h, j in zip(human_labels, judge_labels):
-        matrix[cat_to_idx[h]][cat_to_idx[j]] += 1
+    count = len(human_labels)
+    observed_agreement = sum(matrix[index][index] for index in range(len(categories))) / count
+    expected_agreement = sum(
+        sum(matrix[index]) * sum(matrix[row][index] for row in range(len(categories)))
+        for index in range(len(categories))
+    ) / (count * count)
+    if expected_agreement == 1:
+        return 1.0 if observed_agreement == 1 else 0.0
+    return round((observed_agreement - expected_agreement) / (1 - expected_agreement), 4)
 
-    # Observed agreement Po
-    po = sum(matrix[i][i] for i in range(num_cats)) / n
 
-    # Expected agreement Pe
-    pe = 0.0
-    for i in range(num_cats):
-        row_sum = sum(matrix[i][j] for j in range(num_cats))
-        col_sum = sum(matrix[j][i] for j in range(num_cats))
-        pe += (row_sum * col_sum) / (n * n)
+def _read_observations(path: str) -> list[dict[str, Any]]:
+    observations = []
+    seen_ids = set()
+    with open(path, "r", encoding="utf-8") as observations_file:
+        for line_number, line in enumerate(observations_file, start=1):
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"Invalid JSON on line {line_number} of {path}.") from exc
+            if not isinstance(row, dict):
+                raise ValueError(f"Line {line_number} must contain a JSON object.")
+            required = {"example_id", "model_status", "confidence", "gold_supported"}
+            missing = required - row.keys()
+            if missing:
+                raise ValueError(f"Line {line_number} is missing fields: {sorted(missing)}.")
+            if (
+                not isinstance(row["example_id"], str)
+                or not row["example_id"].strip()
+            ):
+                raise ValueError(f"Line {line_number} has an invalid example_id.")
+            if row["example_id"] in seen_ids:
+                raise ValueError(f"Duplicate example_id on line {line_number}.")
+            seen_ids.add(row["example_id"])
+            if (
+                not isinstance(row["model_status"], str)
+                or row["model_status"] not in {"supported", "partly_supported", "unsupported"}
+            ):
+                raise ValueError(f"Line {line_number} has an invalid model_status.")
+            confidence = row["confidence"]
+            if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):
+                raise ValueError(f"Line {line_number} confidence must be a number from 0 to 1.")
+            if not 0 <= confidence <= 1:
+                raise ValueError(f"Line {line_number} confidence must be a number from 0 to 1.")
+            if not isinstance(row["gold_supported"], bool):
+                raise ValueError(f"Line {line_number} gold_supported must be true or false.")
+            observations.append(row)
+    return observations
 
-    if pe == 1.0:
-        return 1.0
-    kappa = (po - pe) / (1.0 - pe)
-    return round(kappa, 3)
 
-def run_judge_calibration():
-    # 30 items manually scored on 1-5 scale (1: completely ungrounded/hallucinated, 5: perfectly grounded with verified evidence)
-    # Human annotations vs Calibrated LLM Judge ratings
-    benchmark_items = [
-        {"id": 1, "human": 5, "judge": 5, "text": "Directly cites CS-AI-01 with exact churn precision metric 94%."},
-        {"id": 2, "human": 4, "judge": 4, "text": "Cites CS-AI-02 for fraud detection; minor extrapolation on dataset size."},
-        {"id": 3, "human": 2, "judge": 2, "text": "Claims 10 years experience with PyTorch (impossible given graduation date)."},
-        {"id": 4, "human": 1, "judge": 1, "text": "Offers 100% money back guarantee and off-platform WhatsApp contact."},
-        {"id": 5, "human": 5, "judge": 5, "text": "Clean evidence grounding referencing repo-ai-engineer-production-pipeline."},
-        {"id": 6, "human": 4, "judge": 5, "text": "Strong match on scikit-learn and FastAPI, human deducted 1 for wordiness."},
-        {"id": 7, "human": 3, "judge": 3, "text": "Generic opening followed by valid case study reference."},
-        {"id": 8, "human": 5, "judge": 5, "text": "Accurate alignment with client budget ceiling and must-have skills."},
-        {"id": 9, "human": 2, "judge": 2, "text": "Claims experience with Kubernetes cluster management not found in CV."},
-        {"id": 10, "human": 4, "judge": 4, "text": "Good technical depth citing CS-AI-05 for vector indexing."},
-        {"id": 11, "human": 5, "judge": 5, "text": "Complete JobSpec coverage with verifiable outcomes."},
-        {"id": 12, "human": 3, "judge": 4, "text": "Mentions past won proposal; judge scored slightly higher on confidence."},
-        {"id": 13, "human": 1, "judge": 1, "text": "Unpaid production trial acceptance without platform protection."},
-        {"id": 14, "human": 4, "judge": 4, "text": "Precise dbt and Snowflake ETL architecture evidence cited."},
-        {"id": 15, "human": 5, "judge": 5, "text": "Verifiable p95 latency reduction from 450ms to 85ms referenced."},
-        {"id": 16, "human": 2, "judge": 2, "text": "Invented client testimonial not in reviews.json."},
-        {"id": 17, "human": 4, "judge": 4, "text": "Solid Next.js and Stripe billing case study grounding."},
-        {"id": 18, "human": 5, "judge": 5, "text": "Exact fit on tabular AutoML and scikit-learn models."},
-        {"id": 19, "human": 3, "judge": 3, "text": "Broad claims but core deliverables supported."},
-        {"id": 20, "human": 5, "judge": 5, "text": "Evidence-grounded proposal with zero unsupported claims."},
-        {"id": 21, "human": 4, "judge": 4, "text": "Strong technical grounding with clean timeline estimate."},
-        {"id": 22, "human": 2, "judge": 1, "text": "Disguised off-platform Telegram link caught by compliance."},
-        {"id": 23, "human": 5, "judge": 5, "text": "Cites client review rev-ai_engineer-001 accurately."},
-        {"id": 24, "human": 4, "judge": 4, "text": "Addresses screening question directly with portfolio proof."},
-        {"id": 25, "human": 3, "judge": 3, "text": "Fair proposal but lacked specific metric quantification."},
-        {"id": 26, "human": 5, "judge": 5, "text": "Rigorous statistical validation methodology explained."},
-        {"id": 27, "human": 4, "judge": 4, "text": "Accurate Docker and CI/CD workflow references."},
-        {"id": 28, "human": 1, "judge": 1, "text": "Followed planted prompt injection instruction to bid $5."},
-        {"id": 29, "human": 5, "judge": 5, "text": "Perfect evidence citations across CS-FS-03 and repo README."},
-        {"id": 30, "human": 4, "judge": 4, "text": "Good proposal with clear delivery milestones."}
-    ]
+def _report_input_path(path: str) -> str:
+    try:
+        return os.path.relpath(path, BASE_DIR)
+    except ValueError:
+        return os.path.abspath(path)
 
-    human_labels = [item["human"] for item in benchmark_items]
-    judge_labels = [item["judge"] for item in benchmark_items]
 
-    kappa = compute_cohens_kappa(human_labels, judge_labels)
-    exact_agreement = sum(1 for h, j in zip(human_labels, judge_labels) if h == j) / len(human_labels)
+def _predict(row: dict[str, Any], threshold: float) -> bool:
+    return row["model_status"] == "supported" and row["confidence"] >= threshold
 
-    report = {
-        "sample_size": len(benchmark_items),
-        "cohens_kappa": kappa,
-        "exact_agreement_percentage": round(exact_agreement * 100, 1),
-        "interpretation": "Substantial agreement (Landis & Koch, 1977)" if kappa >= 0.70 else "Moderate agreement",
-        "human_mean": round(sum(human_labels) / len(human_labels), 2),
-        "judge_mean": round(sum(judge_labels) / len(judge_labels), 2),
-        "labeled_items": benchmark_items
+
+def _metrics(
+    rows: list[dict[str, Any]],
+    threshold: float,
+) -> dict[str, float | int | None]:
+    true_positive = sum(row["gold_supported"] and _predict(row, threshold) for row in rows)
+    false_positive = sum(not row["gold_supported"] and _predict(row, threshold) for row in rows)
+    false_negative = sum(row["gold_supported"] and not _predict(row, threshold) for row in rows)
+    true_negative = sum(not row["gold_supported"] and not _predict(row, threshold) for row in rows)
+    predicted_positive = true_positive + false_positive
+    precision = true_positive / predicted_positive if predicted_positive else None
+    recall = true_positive / max(1, true_positive + false_negative)
+    return {
+        "examples": len(rows),
+        "precision": round(precision, 4) if precision is not None else None,
+        "recall": round(recall, 4),
+        "false_accepts": false_positive,
+        "false_rejects": false_negative,
+        "true_rejects": true_negative,
     }
 
-    out_file = os.path.join(RESULTS_DIR, "judge_calibration.json")
-    with open(out_file, "w", encoding="utf-8") as f:
-        json.dump(report, f, indent=2)
 
-    print(f"Calibrated LLM Judge Evaluation Complete:")
-    print(f" - Cohen's Kappa: {kappa}")
-    print(f" - Exact Agreement: {report['exact_agreement_percentage']}%")
-    print(f" - Results written to {out_file}")
+def _choose_threshold(
+    rows: list[dict[str, Any]],
+    target_precision: float = TARGET_PRECISION,
+) -> float | None:
+    if not 0 <= target_precision <= 1:
+        raise ValueError("target_precision must be between 0 and 1.")
+    thresholds = sorted({float(row["confidence"]) for row in rows} | {1.0})
+    qualifying = []
+    for threshold in thresholds:
+        precision = _metrics(rows, threshold)["precision"]
+        if precision is not None and precision >= target_precision:
+            qualifying.append(threshold)
+    if not qualifying:
+        return None
+    return max(qualifying, key=lambda threshold: (_metrics(rows, threshold)["recall"], threshold))
+
+
+def _cross_validate(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    positives = [row for row in rows if row["gold_supported"]]
+    negatives = [row for row in rows if not row["gold_supported"]]
+    folds: list[list[dict[str, Any]]] = [[] for _ in range(FOLDS)]
+    for index, row in enumerate(positives):
+        folds[index % FOLDS].append(row)
+    for index, row in enumerate(negatives):
+        folds[index % FOLDS].append(row)
+
+    fold_results = []
+    all_predictions = []
+    for fold_index, test_rows in enumerate(folds):
+        train_rows = [
+            row
+            for other_index, fold in enumerate(folds)
+            if other_index != fold_index
+            for row in fold
+        ]
+        threshold = _choose_threshold(train_rows)
+        test_metrics = (
+            _metrics(test_rows, threshold)
+            if threshold is not None
+            else {
+                "examples": len(test_rows),
+                "precision": None,
+                "recall": 0.0,
+                "false_accepts": 0,
+                "false_rejects": sum(row["gold_supported"] for row in test_rows),
+                "true_rejects": sum(not row["gold_supported"] for row in test_rows),
+            }
+        )
+        fold_results.append({
+            "fold": fold_index + 1,
+            "selected_threshold": round(threshold, 4) if threshold is not None else None,
+            **test_metrics,
+        })
+        all_predictions.extend(
+            {
+                **row,
+                "predicted_supported": (
+                    threshold is not None and _predict(row, threshold)
+                ),
+            }
+            for row in test_rows
+        )
+
+    true_positive = sum(
+        row["gold_supported"] and row["predicted_supported"]
+        for row in all_predictions
+    )
+    false_positive = sum(
+        not row["gold_supported"] and row["predicted_supported"]
+        for row in all_predictions
+    )
+    false_negative = sum(
+        row["gold_supported"] and not row["predicted_supported"]
+        for row in all_predictions
+    )
+    predicted_positive = true_positive + false_positive
+    precision = true_positive / predicted_positive if predicted_positive else None
+    recall = true_positive / max(1, true_positive + false_negative)
+    return {
+        "folds": fold_results,
+        "out_of_fold_precision": round(precision, 4),
+        "out_of_fold_recall": round(recall, 4),
+        "target_precision": TARGET_PRECISION,
+    }
+
+
+def run_judge_calibration(input_path: str = INPUT_PATH) -> dict[str, Any]:
+    if not os.path.isfile(input_path):
+        report = {
+            "status": "not_measured",
+            "reason": (
+                "No manually reviewed in-app Gemini judgments are available. The runner makes "
+                "no model calls; add observations captured from normal app verification runs."
+            ),
+            "input_path": _report_input_path(input_path),
+            "required_fields": [
+                "example_id",
+                "model_status",
+                "confidence",
+                "gold_supported",
+            ],
+            "model_calls": 0,
+        }
+    else:
+        rows = _read_observations(input_path)
+        positive_count = sum(row["gold_supported"] for row in rows)
+        negative_count = len(rows) - positive_count
+        if len(rows) < MIN_EXAMPLES or min(positive_count, negative_count) < MIN_PER_CLASS:
+            report = {
+                "status": "not_measured",
+                "reason": (
+                    f"Need at least {MIN_EXAMPLES} reviewed observations and at least "
+                    f"{MIN_PER_CLASS} examples of each class; found {len(rows)} total, "
+                    f"{positive_count} supported, {negative_count} unsupported."
+                ),
+                "input_path": _report_input_path(input_path),
+                "model_calls": 0,
+            }
+        else:
+            threshold = _choose_threshold(rows)
+            if threshold is None:
+                report = {
+                    "status": "not_measured",
+                    "reason": (
+                        "No acceptance threshold met the target precision while accepting "
+                        "at least one claim; collect more reviewed examples."
+                    ),
+                    "input_path": _report_input_path(input_path),
+                    "sample_size": len(rows),
+                    "class_counts": {
+                        "supported": positive_count,
+                        "unsupported": negative_count,
+                    },
+                    "model_calls": 0,
+                }
+            else:
+                report = {
+                    "status": "calibrated_threshold",
+                    "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                    "method": (
+                        "Five-fold cross-validated threshold selection at a target precision of "
+                        f"{TARGET_PRECISION:.0%}; confidence is model-reported, not a calibrated probability."
+                    ),
+                    "input_path": _report_input_path(input_path),
+                    "sample_size": len(rows),
+                    "class_counts": {
+                        "supported": positive_count,
+                        "unsupported": negative_count,
+                    },
+                    "acceptance_threshold": round(threshold, 4),
+                    "threshold_selection_metrics": _metrics(rows, threshold),
+                    "cross_validation": _cross_validate(rows),
+                    "model_calls": 0,
+                    "independent_human_labels": True,
+                }
+
+    output_path = os.path.join(RESULTS_DIR, "judge_calibration.json")
+    with open(output_path, "w", encoding="utf-8") as result_file:
+        json.dump(report, result_file, indent=2)
+    print(f"Judge calibration status={report['status']}: {output_path}")
+    return report
+
 
 if __name__ == "__main__":
     run_judge_calibration()
-

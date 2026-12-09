@@ -3,10 +3,9 @@ from typing import Any
 from rag.ingest.loaders import DocumentChunk
 from rag.variants.v2_hybrid import retrieve as hybrid_retrieve
 
-def rerank_cross_encoder(query: str, text: str, initial_score: float) -> float:
+def rerank_lexical_heuristic(query: str, text: str, initial_score: float) -> float:
     """
-    Computes a refined cross-attention relevance score between query and evidence chunk.
-    Evaluates term proximity, entity overlap, and outcome presence.
+    Adjusts a retrieval score using lexical overlap, adjacent query terms, and outcome words.
     """
     q_terms = [t.lower() for t in re.findall(r"\b\w{3,}\b", query)]
     text_lower = text.lower()
@@ -32,19 +31,17 @@ def rerank_cross_encoder(query: str, text: str, initial_score: float) -> float:
 
 def retrieve(query: str, chunks: list[DocumentChunk], k: int = 5) -> list[dict[str, Any]]:
     """
-    V3 Cross-Encoder Reranking:
-    First retrieves candidates via Hybrid BM25+Dense, then applies fine-grained cross-scoring
-    to maximize precision at small k.
+    V3 lexical heuristic reranking over candidates from hybrid retrieval.
     """
     candidates = hybrid_retrieve(query, chunks, k=k * 3)
 
     reranked = []
     for item in candidates:
-        new_score = rerank_cross_encoder(query, item["text"], item["score"])
+        new_score = rerank_lexical_heuristic(query, item["text"], item["score"])
         reranked.append({
             **item,
             "score": new_score,
-            "variant": "V3_Cross_Encoder"
+            "variant": "V3_Lexical_Heuristic_Rerank"
         })
 
     reranked.sort(key=lambda x: x["score"], reverse=True)

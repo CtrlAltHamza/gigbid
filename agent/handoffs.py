@@ -52,6 +52,9 @@ class Critique(BaseModel):
     score: float = Field(ge=0, le=1)
     revision_reasons: list[str] = Field(default_factory=list)
     suggested_edits: str | None = None
+    specificity_score: float | None = Field(default=None, ge=0, le=10)
+    evidence_groundedness_score: float | None = Field(default=None, ge=0, le=10)
+    client_alignment_score: float | None = Field(default=None, ge=0, le=10)
 
 class ComplianceVerdict(BaseModel):
     compliant: bool

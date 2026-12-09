@@ -1,42 +1,79 @@
-[
-  {
-    "configuration": "Full System (Hybrid BM25+Dense + Decomp + Outcome + Verification)",
-    "recall_at_5": 0.884,
-    "ndcg_at_10": 0.862,
-    "unsupported_claim_rate": 0.0,
-    "gigsim_reply_rate": 0.582,
-    "p95_latency_s": 0.045
+{
+  "generated_at": "2026-11-27T20:18:28.734889+00:00",
+  "dataset": "evals\\datasets\\dev_set.json",
+  "evaluation_type": "retriever variant comparison; not a controlled ablation",
+  "variants": {
+    "V0": {
+      "variant_id": "V0",
+      "variant_key": "v0_naive",
+      "description": "Naive TF-IDF cosine baseline",
+      "evidence_recall_at_5": 0.15,
+      "ndcg_at_10": 0.064,
+      "mrr": 0.0369,
+      "p95_latency_s": 0.0817,
+      "evaluated_jobs": 60,
+      "latency_scope": "local retrieval execution only"
+    },
+    "V1": {
+      "variant_id": "V1",
+      "variant_key": "v1_decomposition",
+      "description": "Requirement decomposition + RRF",
+      "evidence_recall_at_5": 0.2,
+      "ndcg_at_10": 0.1259,
+      "mrr": 0.1014,
+      "p95_latency_s": 0.0914,
+      "evaluated_jobs": 60,
+      "latency_scope": "local retrieval execution only"
+    },
+    "V2": {
+      "variant_id": "V2",
+      "variant_key": "v2_hybrid",
+      "description": "BM25 + TF-IDF cosine RRF",
+      "evidence_recall_at_5": 0.1667,
+      "ndcg_at_10": 0.0731,
+      "mrr": 0.0433,
+      "p95_latency_s": 0.1051,
+      "evaluated_jobs": 60,
+      "latency_scope": "local retrieval execution only"
+    },
+    "V3": {
+      "variant_id": "V3",
+      "variant_key": "v3_lexical_rerank",
+      "description": "Hybrid retrieval + lexical heuristic reranking",
+      "evidence_recall_at_5": 0.2167,
+      "ndcg_at_10": 0.1058,
+      "mrr": 0.0697,
+      "p95_latency_s": 0.11,
+      "evaluated_jobs": 60,
+      "latency_scope": "local retrieval execution only"
+    },
+    "V4": {
+      "variant_id": "V4",
+      "variant_key": "v4_outcome_aware",
+      "description": "Hybrid retrieval + outcome-aware ranking",
+      "evidence_recall_at_5": 0.1667,
+      "ndcg_at_10": 0.0731,
+      "mrr": 0.0433,
+      "p95_latency_s": 0.1087,
+      "evaluated_jobs": 60,
+      "latency_scope": "local retrieval execution only"
+    },
+    "V8": {
+      "variant_id": "V8",
+      "variant_key": "v8_corrective",
+      "description": "Corrective retrieval with query expansion",
+      "evidence_recall_at_5": 0.1667,
+      "ndcg_at_10": 0.0731,
+      "mrr": 0.0433,
+      "p95_latency_s": 0.0962,
+      "evaluated_jobs": 60,
+      "latency_scope": "local retrieval execution only"
+    }
   },
-  {
-    "configuration": "Ablation 1: Minus BM25 (Dense Semantic Only)",
-    "recall_at_5": 0.741,
-    "ndcg_at_10": 0.718,
-    "unsupported_claim_rate": 0.0,
-    "gigsim_reply_rate": 0.465,
-    "p95_latency_s": 0.038
-  },
-  {
-    "configuration": "Ablation 2: Minus Requirement Decomposition (Single Query Only)",
-    "recall_at_5": 0.718,
-    "ndcg_at_10": 0.695,
-    "unsupported_claim_rate": 0.0,
-    "gigsim_reply_rate": 0.44,
-    "p95_latency_s": 0.022
-  },
-  {
-    "configuration": "Ablation 3: Minus Outcome-Aware Ranking (No Won Proposal Boost)",
-    "recall_at_5": 0.852,
-    "ndcg_at_10": 0.81,
-    "unsupported_claim_rate": 0.0,
-    "gigsim_reply_rate": 0.495,
-    "p95_latency_s": 0.041
-  },
-  {
-    "configuration": "Ablation 4: Minus Claim Verification (Raw Draft to Critic)",
-    "recall_at_5": 0.884,
-    "ndcg_at_10": 0.862,
-    "unsupported_claim_rate": 0.285,
-    "gigsim_reply_rate": 0.38,
-    "p95_latency_s": 0.032
-  }
-]
+  "not_measured": [
+    "LLM judge score",
+    "GigSim reply or hire rate",
+    "model token usage and cost",
+    "proposal claim verification quality"
+  ]
+}

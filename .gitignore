@@ -12,6 +12,8 @@ dist/
 build/
 *.egg-info/
 data/processed/
+.secrets/
+evals/private/
 logs/
 *.zip
 *.pdf.tmp
